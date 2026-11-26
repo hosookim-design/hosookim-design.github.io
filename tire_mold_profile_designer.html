@@ -1,0 +1,2187 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>타이어 몰드 프로파일 설계 시스템 (Tire Mold Profile CAD Designer)</title>
+<style>
+  :root {
+    --bg-app: #f1f5f9;
+    --bg-panel: #ffffff;
+    --bg-header: #0f172a;
+    --text-header: #f8fafc;
+    --text-main: #1e293b;
+    --text-muted: #64748b;
+    --border: #cbd5e1;
+    --border-light: #e2e8f0;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-soft: #eff6ff;
+    --ok: #059669;
+    --warn: #d97706;
+    --err: #dc2626;
+    --input-bg: #f8fafc;
+    --canvas-bg: #ffffff;
+  }
+  body.dark-mode {
+    --bg-app: #0b1120;
+    --bg-panel: #111827;
+    --bg-header: #030712;
+    --text-header: #f8fafc;
+    --text-main: #e2e8f0;
+    --text-muted: #94a3b8;
+    --border: #334155;
+    --border-light: #1e293b;
+    --accent: #3b82f6;
+    --accent-hover: #60a5fa;
+    --accent-soft: #1e293b;
+    --input-bg: #0f172a;
+    --canvas-bg: #0d1321;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Malgun Gothic', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg-app);
+    color: var(--text-main);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
+  }
+  /* Top Header */
+  header {
+    height: 50px;
+    background: var(--bg-header);
+    color: var(--text-header);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    border-bottom: 1px solid #1e293b;
+    flex-shrink: 0;
+    gap: 12px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: -0.2px;
+    white-space: nowrap;
+  }
+  .brand-badge {
+    background: #2563eb;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 4px;
+  }
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .btn, select.preset-sel {
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 5px;
+    border: 1px solid #334155;
+    background: #1e293b;
+    color: #f1f5f9;
+    font-size: 12px;
+    font-family: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background 0.15s, border-color 0.15s;
+    white-space: nowrap;
+  }
+  .btn:hover, select.preset-sel:hover { background: #334155; border-color: #475569; }
+  .btn.primary { background: #2563eb; border-color: #3b82f6; font-weight: 600; }
+  .btn.primary:hover { background: #1d4ed8; }
+  .btn.success { background: #059669; border-color: #10b981; font-weight: 600; }
+  .btn.success:hover { background: #047857; }
+  .divider-v { width: 1px; height: 20px; background: #334155; margin: 0 3px; }
+
+  /* Workspace Layout */
+  .workspace {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+  }
+  /* Left Parameter Sidebar */
+  .sidebar {
+    width: 390px;
+    min-width: 340px;
+    max-width: 460px;
+    background: var(--bg-panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .sidebar-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 12px 24px 12px;
+  }
+  .sidebar-scroll::-webkit-scrollbar { width: 7px; }
+  .sidebar-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .sec-card {
+    border: 1px solid var(--border-light);
+    border-radius: 7px;
+    margin-bottom: 10px;
+    background: var(--bg-panel);
+    overflow: hidden;
+  }
+  .sec-head {
+    background: var(--accent-soft);
+    padding: 7px 10px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text-main);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    border-bottom: 1px solid var(--border-light);
+  }
+  .sec-head span.sub {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-muted);
+  }
+  .sec-body {
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .sec-card.collapsed .sec-body { display: none; }
+  .sec-card.collapsed .sec-head { border-bottom: none; }
+
+  .param-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 8px;
+  }
+  .param-grid.cols-3 {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .field.full { grid-column: 1 / -1; }
+  .field label {
+    font-size: 11px;
+    color: var(--text-muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 600;
+  }
+  .field label code {
+    font-family: Consolas, monospace;
+    color: var(--accent);
+    font-weight: 700;
+    font-size: 11.5px;
+  }
+  .input-wrap {
+    display: flex;
+    align-items: center;
+    background: var(--input-bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    height: 28px;
+    padding: 0 6px;
+    transition: border-color 0.12s;
+  }
+  .input-wrap:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(37,99,235,0.15);
+  }
+  .input-wrap.readonly {
+    opacity: 0.82;
+    background: var(--border-light);
+  }
+  .input-wrap input[type="number"], .input-wrap select {
+    width: 100%;
+    border: none;
+    background: transparent;
+    color: var(--text-main);
+    font-size: 12.5px;
+    font-family: Consolas, 'Malgun Gothic', monospace;
+    font-weight: 600;
+    outline: none;
+  }
+  .input-wrap .unit {
+    font-size: 10.5px;
+    color: var(--text-muted);
+    margin-left: 4px;
+    flex-shrink: 0;
+  }
+  .seg-toggle {
+    display: flex;
+    background: var(--input-bg);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .seg-toggle button {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 6px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .seg-toggle button.active {
+    background: var(--accent);
+    color: #fff;
+  }
+  .inline-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 11.5px;
+  }
+  .mini-btn {
+    font-size: 10.5px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+    background: var(--input-bg);
+    color: var(--accent);
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .mini-btn:hover { background: var(--accent-soft); border-color: var(--accent); }
+  .chk-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .chk-row input { cursor: pointer; accent-color: var(--accent); width: 14px; height: 14px; }
+
+  /* Center Canvas Area */
+  .canvas-area {
+    flex: 1;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+  .canvas-topbar {
+    position: absolute;
+    top: 10px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    pointer-events: none;
+    z-index: 10;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .overlay-group {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(255,255,255,0.92);
+    border: 1px solid var(--border);
+    padding: 4px 8px;
+    border-radius: 6px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+    backdrop-filter: blur(6px);
+  }
+  body.dark-mode .overlay-group {
+    background: rgba(17,24,39,0.9);
+  }
+  .chip {
+    font-size: 11.5px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--bg-panel);
+    color: var(--text-main);
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .chip.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .chip:hover:not(.active) { background: var(--accent-soft); }
+
+  #cadCanvas {
+    flex: 1;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+    display: block;
+  }
+  #cadCanvas:active { cursor: grabbing; }
+
+  /* Bottom Status & Metrics Bar */
+  .statusbar {
+    height: 36px;
+    background: var(--bg-panel);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    font-size: 11.5px;
+    flex-shrink: 0;
+    gap: 12px;
+    overflow-x: auto;
+  }
+  .metrics-list {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    white-space: nowrap;
+  }
+  .metric-item strong {
+    font-family: Consolas, monospace;
+    color: var(--accent);
+    margin-left: 3px;
+  }
+  .status-pill {
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-weight: 700;
+    font-size: 11px;
+  }
+  .status-pill.ok { background: rgba(5,150,105,0.14); color: var(--ok); }
+  .status-pill.warn { background: rgba(217,119,6,0.16); color: var(--warn); }
+  .coord-box {
+    font-family: Consolas, monospace;
+    font-size: 11.5px;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span class="brand-badge">CAD</span>
+    <span>타이어 몰드 프로파일 설계 프로그램 (Tire Mold Profile Designer)</span>
+  </div>
+  <div class="toolbar">
+    <select id="presetSelect" class="preset-sel" title="표준 타이어 규격 프리셋 불러오기">
+      <option value="205_55R16">프리셋: 205/55R16 (PCR 표준)</option>
+      <option value="245_40R19">프리셋: 245/40R19 (UHP 광폭·PRB)</option>
+      <option value="235_60R18">프리셋: 235/60R18 (SUV)</option>
+      <option value="225_75R16C">프리셋: 225/75R16C (LTR 상용)</option>
+    </select>
+    <div class="divider-v"></div>
+    <button class="btn success" id="btnExportDXF" title="AutoCAD / CATIA 호환 정밀 ARC·LINE DXF 도면 저장">📐 DXF 내보내기</button>
+    <button class="btn primary" id="btnExportCSV" title="프로파일 외곽/언더트레드 좌표 테이블 CSV 저장">📊 좌표 CSV</button>
+    <button class="btn" id="btnExportPNG" title="현재 도면 고해상도 이미지 저장">🖼️ PNG 저장</button>
+    <div class="divider-v"></div>
+    <button class="btn" id="btnSaveJSON" title="현재 설계 파라미터 JSON 파일로 백업">💾 저장</button>
+    <button class="btn" id="btnLoadJSON" title="저장된 JSON 파라미터 파일 불러오기">📂 열기</button>
+    <input type="file" id="fileInputJSON" accept=".json" style="display:none">
+    <button class="btn" id="btnTheme" title="도면 라이트/다크 테마 전환">🌓 테마</button>
+  </div>
+</header>
+
+<div class="workspace">
+  <!-- Left Parameter Panel -->
+  <aside class="sidebar">
+    <div class="sidebar-scroll">
+
+      <!-- Section 1: Overall & Rim -->
+      <div class="sec-card">
+        <div class="sec-head" onclick="this.parentElement.classList.toggle('collapsed')">
+          <span>1. 외형 및 림 기본 치수</span>
+          <span class="sub">OD · RD · SW · RW · SH</span>
+        </div>
+        <div class="sec-body">
+          <div class="param-grid">
+            <div class="field">
+              <label>외경 <code>OD</code></label>
+              <div class="input-wrap"><input type="number" id="p_OD" step="0.5"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>림 직경 <code>RD</code></label>
+              <div class="input-wrap"><input type="number" id="p_RD" step="0.5"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>단면 폭 <code>SW</code></label>
+              <div class="input-wrap"><input type="number" id="p_SW" step="0.5"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>림 폭 <code>RW</code></label>
+              <div class="input-wrap"><input type="number" id="p_RW" step="0.5"><span class="unit">mm</span></div>
+            </div>
+          </div>
+          <div class="param-grid cols-3">
+            <div class="field">
+              <label>단면높이 <code>SH</code></label>
+              <div class="input-wrap readonly"><input type="number" id="p_SH" readonly title="(OD - RD) / 2 자동 계산"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>상단높이 <code>USH</code></label>
+              <div class="input-wrap"><input type="number" id="p_USH" step="0.2"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>하단높이 <code>LSH</code></label>
+              <div class="input-wrap"><input type="number" id="p_LSH" step="0.2"><span class="unit">mm</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 2: Outer Tread -->
+      <div class="sec-card">
+        <div class="sec-head" onclick="this.parentElement.classList.toggle('collapsed')">
+          <span>2. 외측 트레드 프로파일</span>
+          <span class="sub">TW1~3 · TR1~3 · P-Point</span>
+        </div>
+        <div class="sec-body">
+          <div class="field full">
+            <label>트레드 폭(TW) 치수 기준</label>
+            <div class="seg-toggle" id="twModeToggle">
+              <button type="button" data-mode="arc" class="active">원호 길이 (Arc Length)</button>
+              <button type="button" data-mode="horiz">수평 거리 (Horizontal X)</button>
+            </div>
+          </div>
+          <div class="field full">
+            <label>P-Point 구속 우선 기준 <span>(양방향 입력 가능)</span></label>
+            <div class="seg-toggle" id="pModeToggle">
+              <button type="button" data-pmode="tw" class="active">TW 고정 → USR 자동</button>
+              <button type="button" data-pmode="usr">USR 고정 → TW3·TW 교점</button>
+            </div>
+          </div>
+          <div class="param-grid">
+            <div class="field full">
+              <label>전체 트레드 폭 <code>TW</code> <span style="font-weight:400;font-size:10.5px;">= 2×(TW1+TW2+TW3)</span></label>
+              <div class="input-wrap"><input type="number" id="p_TW" step="0.5"><span class="unit">mm</span></div>
+            </div>
+          </div>
+          <div class="param-grid cols-3">
+            <div class="field">
+              <label>1단 폭 <code>TW1</code></label>
+              <div class="input-wrap"><input type="number" id="p_TW1" step="0.5"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>2단 폭 <code>TW2</code></label>
+              <div class="input-wrap"><input type="number" id="p_TW2" step="0.5"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>3단 폭 <code>TW3</code></label>
+              <div class="input-wrap"><input type="number" id="p_TW3" step="0.5"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>1단 반경 <code>TR1</code></label>
+              <div class="input-wrap"><input type="number" id="p_TR1" step="5"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>2단 반경 <code>TR2</code></label>
+              <div class="input-wrap"><input type="number" id="p_TR2" step="5"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>3단 반경 <code>TR3</code></label>
+              <div class="input-wrap"><input type="number" id="p_TR3" step="5"><span class="unit">mm</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 3: Under Tread -->
+      <div class="sec-card">
+        <div class="sec-head" onclick="this.parentElement.classList.toggle('collapsed')">
+          <span>3. 언더트레드 (Groove Bottom)</span>
+          <span class="sub">MGD · 85% a · Under TR1~3</span>
+        </div>
+        <div class="sec-body">
+          <div class="param-grid">
+            <div class="field">
+              <label>센터 그루브 깊이 <code>MGD</code></label>
+              <div class="input-wrap"><input type="number" id="p_MGD" step="0.1"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>TW 85% 지점 깊이 <code>a</code></label>
+              <div class="input-wrap" title="직접 수정 시 Under TR3 반경이 자동 역산됩니다"><input type="number" id="p_a85" step="0.1"><span class="unit">mm</span></div>
+            </div>
+          </div>
+          <div class="param-grid cols-3">
+            <div class="field">
+              <label><code>Under TR1</code></label>
+              <div class="input-wrap"><input type="number" id="p_UTR1" step="5"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label><code>Under TR2</code></label>
+              <div class="input-wrap"><input type="number" id="p_UTR2" step="5"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label><code>Under TR3</code></label>
+              <div class="input-wrap"><input type="number" id="p_UTR3" step="2"><span class="unit">mm</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 4: Shoulder & Sidewall -->
+      <div class="sec-card">
+        <div class="sec-head" onclick="this.parentElement.classList.toggle('collapsed')">
+          <span>4. 숄더 및 사이드월</span>
+          <span class="sub">ShRu · ShRl · USR · LSR</span>
+        </div>
+        <div class="sec-body">
+          <div class="param-grid">
+            <div class="field">
+              <label>외측 숄더 반경 <code>ShRu</code></label>
+              <div class="input-wrap"><input type="number" id="p_ShRu" step="0.5"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>내측 숄더 반경 <code>ShRl</code></label>
+              <div class="input-wrap"><input type="number" id="p_ShRl" step="0.5"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>상부 사이드월 <code>USR</code></label>
+              <div class="input-wrap"><input type="number" id="p_USR" step="0.5"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>하부 사이드월 <code>LSR</code> <button type="button" class="mini-btn" id="btnAutoLSR" title="Fr 원호와 직접 접하는 최대 LSR 자동 계산">접선맞춤</button></label>
+              <div class="input-wrap"><input type="number" id="p_LSR" step="0.5"><span class="unit">mm</span></div>
+            </div>
+            <div class="field full">
+              <label>몰드 파팅 직경 <code>Mold Parting Diameter</code></label>
+              <div class="input-wrap"><input type="number" id="p_MPD" step="1"><span class="unit">mm</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 5: Bead & Rim Flange -->
+      <div class="sec-card">
+        <div class="sec-head" onclick="this.parentElement.classList.toggle('collapsed')">
+          <span>5. 비드 및 림 플랜지</span>
+          <span class="sub">Fh · Fr · Heel · θ1° · θ2°</span>
+        </div>
+        <div class="sec-body">
+          <div class="param-grid cols-3">
+            <div class="field">
+              <label>플랜지 높이 <code>Fh</code></label>
+              <div class="input-wrap"><input type="number" id="p_Fh" step="0.5"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>플랜지 반경 <code>Fr</code></label>
+              <div class="input-wrap"><input type="number" id="p_Fr" step="0.5"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>힐 반경 <code>Heel R</code></label>
+              <div class="input-wrap"><input type="number" id="p_HeelR" step="0.5"><span class="unit">mm</span></div>
+            </div>
+          </div>
+          <div class="param-grid">
+            <div class="field">
+              <label>1차 비드각 <code>θ1°</code></label>
+              <div class="input-wrap"><input type="number" id="p_theta1" step="0.5"><span class="unit">deg</span></div>
+            </div>
+            <div class="field">
+              <label>2차 토우각 <code>θ2°</code></label>
+              <div class="input-wrap"><input type="number" id="p_theta2" step="0.5"><span class="unit">deg</span></div>
+            </div>
+            <div class="field">
+              <label>1차 시트폭 <code>BW1</code></label>
+              <div class="input-wrap"><input type="number" id="p_BW1" step="0.5"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>전체 비드폭 <code>BW</code></label>
+              <div class="input-wrap"><input type="number" id="p_BW" step="0.5"><span class="unit">mm</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 6: PRB & Decoration -->
+      <div class="sec-card">
+        <div class="sec-head" onclick="this.parentElement.classList.toggle('collapsed')">
+          <span>6. 상세 형상 (PRB · Decoration)</span>
+          <span class="sub">ON/OFF · 치수</span>
+        </div>
+        <div class="sec-body">
+          <label class="chk-row"><input type="checkbox" id="p_usePRB" checked> PRB (림 프로텍터 바) 적용</label>
+          <div class="param-grid cols-3" id="prbFields">
+            <div class="field">
+              <label>돌출량 <code>PRB W</code></label>
+              <div class="input-wrap"><input type="number" id="p_PRBW" step="0.2"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>코 위치 <code>PRB H</code></label>
+              <div class="input-wrap"><input type="number" id="p_PRBH" step="0.5"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>코 반경 <code>PRB R</code></label>
+              <div class="input-wrap"><input type="number" id="p_PRBR" step="0.2"><span class="unit">mm</span></div>
+            </div>
+          </div>
+          <hr style="border:none;border-top:1px solid var(--border-light);margin:4px 0;">
+          <label class="chk-row"><input type="checkbox" id="p_useDeco" checked> Decoration Groove &amp; Bar 표시</label>
+          <div class="param-grid" id="decoFields">
+            <div class="field">
+              <label>Groove 반경/깊이</label>
+              <div class="input-wrap"><input type="number" id="p_DecoG" step="0.1"><span class="unit">mm</span></div>
+            </div>
+            <div class="field">
+              <label>Sidewall 데코 두께</label>
+              <div class="input-wrap"><input type="number" id="p_DecoB" step="0.1"><span class="unit">mm</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 7: DXF Export Settings -->
+      <div class="sec-card">
+        <div class="sec-head" onclick="this.parentElement.classList.toggle('collapsed')">
+          <span>7. CAD / DXF 내보내기 설정</span>
+          <span class="sub">원점 · 단면 범위</span>
+        </div>
+        <div class="sec-body">
+          <div class="param-grid">
+            <div class="field">
+              <label>DXF / CSV 원점 (0, 0)</label>
+              <div class="input-wrap">
+                <select id="p_dxfOrigin">
+                  <option value="axis">타이어 회전축 (0, 0)</option>
+                  <option value="rim">림 직경 기준선 (0, RD/2)</option>
+                  <option value="crown">크라운 정점 (0, OD/2)</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label>내보내기 단면 범위</label>
+              <div class="input-wrap">
+                <select id="p_dxfHalf">
+                  <option value="full">좌우 전체 단면</option>
+                  <option value="half">우측 반단면 (X ≥ 0)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </aside>
+
+  <!-- Main CAD Canvas -->
+  <main class="canvas-area">
+    <div class="canvas-topbar">
+      <div class="overlay-group">
+        <button class="chip" id="zoomFit">전체 맞춤</button>
+        <button class="chip" id="zoomShoulder">우측 숄더 확대</button>
+        <button class="chip" id="zoomBead">비드·PRB 확대</button>
+        <button class="chip" id="zoomLeft">좌측 파팅·PRB 확대</button>
+      </div>
+      <div class="overlay-group">
+        <button class="chip active" data-layer="dims">치수선</button>
+        <button class="chip active" data-layer="under">언더트레드</button>
+        <button class="chip active" data-layer="const">보조선·중심점</button>
+        <button class="chip active" data-layer="callouts">상세원(PRB/Deco)</button>
+        <button class="chip" data-layer="halfOnly">우측 반단면만</button>
+      </div>
+    </div>
+    <canvas id="cadCanvas"></canvas>
+    <div class="statusbar">
+      <div class="metrics-list">
+        <span id="validBadge" class="status-pill ok">● 형상 정상</span>
+        <span class="metric-item">SH:<strong id="m_SH">-</strong></span>
+        <span class="metric-item">P-Point(X, R):<strong id="m_PP">-</strong></span>
+        <span class="metric-item">크라운 드롭:<strong id="m_Drop">-</strong></span>
+        <span class="metric-item">85% 두께(a):<strong id="m_a85">-</strong></span>
+        <span class="metric-item">USR:<strong id="m_USR">-</strong></span>
+      </div>
+      <div class="coord-box" id="cursorCoords">X: 0.00 mm | R: 0.00 mm (Ø 0.00)</div>
+    </div>
+  </main>
+</div>
+<script>
+// ============================================================================
+// 1. PRESETS & STATE MANAGEMENT
+// ============================================================================
+const PRESETS = {
+  "205_55R16": {
+    name: "205/55R16",
+    twMode: "arc", pMode: "tw",
+    OD: 632.0, RD: 404.0, SW: 212.0, RW: 165.0, USH: 58.0, LSH: 56.0,
+    TW: 172.0, TW1: 30.0, TW2: 30.0, TW3: 26.0,
+    TR1: 650.0, TR2: 320.0, TR3: 130.0,
+    MGD: 8.0, UTR1: 642.0, UTR2: 312.0, UTR3: 142.0,
+    ShRu: 18.0, ShRl: 28.0, USR: 66.30, LSR: 36.0, MPD: 565.0,
+    Fh: 14.5, Fr: 9.5, HeelR: 5.5, theta1: 5.0, theta2: 18.0, BW1: 7.5, BW: 15.5,
+    usePRB: true, PRBW: 4.5, PRBH: 15.5, PRBR: 2.2,
+    useDeco: true, DecoG: 0.7, DecoB: 0.6
+  },
+  "245_40R19": {
+    name: "245/40R19",
+    twMode: "arc", pMode: "tw",
+    OD: 679.0, RD: 480.6, SW: 248.0, RW: 215.9, USH: 50.2, LSH: 49.0,
+    TW: 214.0, TW1: 38.0, TW2: 37.0, TW3: 32.0,
+    TR1: 820.0, TR2: 410.0, TR3: 155.0,
+    MGD: 7.8, UTR1: 812.0, UTR2: 402.0, UTR3: 168.0,
+    ShRu: 16.0, ShRl: 24.0, USR: 49.60, LSR: 30.0, MPD: 620.0,
+    Fh: 15.5, Fr: 9.5, HeelR: 5.5, theta1: 5.0, theta2: 18.0, BW1: 8.0, BW: 16.5,
+    usePRB: true, PRBW: 5.6, PRBH: 14.0, PRBR: 2.0,
+    useDeco: true, DecoG: 0.7, DecoB: 0.6
+  },
+  "235_60R18": {
+    name: "235/60R18",
+    twMode: "arc", pMode: "tw",
+    OD: 739.0, RD: 455.2, SW: 240.0, RW: 177.8, USH: 73.0, LSH: 68.9,
+    TW: 194.0, TW1: 34.0, TW2: 34.0, TW3: 29.0,
+    TR1: 720.0, TR2: 360.0, TR3: 150.0,
+    MGD: 8.5, UTR1: 711.5, UTR2: 351.5, UTR3: 164.0,
+    ShRu: 21.0, ShRl: 32.0, USR: 92.37, LSR: 46.0, MPD: 650.0,
+    Fh: 15.0, Fr: 10.0, HeelR: 6.0, theta1: 5.0, theta2: 17.0, BW1: 8.0, BW: 16.5,
+    usePRB: true, PRBW: 4.2, PRBH: 17.0, PRBR: 2.4,
+    useDeco: true, DecoG: 0.8, DecoB: 0.6
+  },
+  "225_75R16C": {
+    name: "225/75R16C",
+    twMode: "arc", pMode: "tw",
+    OD: 744.0, RD: 404.4, SW: 223.0, RW: 152.4, USH: 88.0, LSH: 81.8,
+    TW: 176.0, TW1: 31.0, TW2: 31.0, TW3: 26.0,
+    TR1: 620.0, TR2: 310.0, TR3: 135.0,
+    MGD: 10.2, UTR1: 610.0, UTR2: 300.0, UTR3: 150.0,
+    ShRu: 22.0, ShRl: 34.0, USR: 135.77, LSR: 58.0, MPD: 638.0,
+    Fh: 15.0, Fr: 10.5, HeelR: 6.5, theta1: 5.0, theta2: 15.0, BW1: 8.5, BW: 18.0,
+    usePRB: false, PRBW: 3.5, PRBH: 18.0, PRBR: 2.5,
+    useDeco: true, DecoG: 0.8, DecoB: 0.6
+  }
+};
+
+let state = JSON.parse(JSON.stringify(PRESETS["205_55R16"]));
+let layers = { dims: true, under: true, const: true, callouts: true, halfOnly: false };
+let lastModel = null;
+
+// ============================================================================
+// 2. COMPUTATIONAL GEOMETRY HELPERS
+// ============================================================================
+const DEG = Math.PI / 180;
+const RAD = 180 / Math.PI;
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function dist(a, b) { return Math.hypot(b.x - a.x, b.y - a.y); }
+function pt(x, y) { return { x, y }; }
+
+function circleIntersections(c1, r1, c2, r2) {
+  const dx = c2.x - c1.x, dy = c2.y - c1.y;
+  const d = Math.hypot(dx, dy);
+  if (d <= 1e-9 || d > r1 + r2 + 1e-7 || d < Math.abs(r1 - r2) - 1e-7) return [];
+  const a = (r1 * r1 - r2 * r2 + d * d) / (2 * d);
+  const h = Math.sqrt(Math.max(0, r1 * r1 - a * a));
+  const mx = c1.x + a * (dx / d), my = c1.y + a * (dy / d);
+  const rx = -dy * (h / d), ry = dx * (h / d);
+  return [pt(mx + rx, my + ry), pt(mx - rx, my - ry)];
+}
+
+function rayCircleHit(orig, dir, c, r) {
+  const ox = orig.x - c.x, oy = orig.y - c.y;
+  const b = 2 * (ox * dir.x + oy * dir.y);
+  const cc = ox * ox + oy * oy - r * r;
+  const disc = b * b - 4 * cc;
+  if (disc < 0) return null;
+  const s = Math.sqrt(disc);
+  const t1 = (-b - s) / 2, t2 = (-b + s) / 2;
+  const pos = [t1, t2].filter(t => t > -1e-4);
+  const t = pos.length ? Math.min(...pos) : (Math.abs(t1) < Math.abs(t2) ? t1 : t2);
+  return { p: pt(orig.x + t * dir.x, orig.y + t * dir.y), t };
+}
+
+// Compute outer tread compound arcs (TR1, TR2, TR3) up to P2, plus C3
+function computeOuterTreadBase(p) {
+  const Rc = p.OD / 2;
+  const C1 = pt(0, Rc - p.TR1);
+  const P0 = pt(0, Rc);
+  let phi1;
+  if (p.twMode === "arc") {
+    phi1 = p.TW1 / p.TR1;
+  } else {
+    phi1 = Math.asin(clamp(p.TW1 / p.TR1, 0.0001, 0.98));
+  }
+  const P1 = pt(C1.x + p.TR1 * Math.sin(phi1), C1.y + p.TR1 * Math.cos(phi1));
+
+  const C2 = pt(P1.x - p.TR2 * Math.sin(phi1), P1.y - p.TR2 * Math.cos(phi1));
+  let phi2;
+  if (p.twMode === "arc") {
+    phi2 = phi1 + p.TW2 / p.TR2;
+  } else {
+    const x2 = P1.x + p.TW2;
+    phi2 = Math.asin(clamp((x2 - C2.x) / p.TR2, -0.98, 0.98));
+  }
+  const P2 = pt(C2.x + p.TR2 * Math.sin(phi2), C2.y + p.TR2 * Math.cos(phi2));
+  const C3 = pt(P2.x - p.TR3 * Math.sin(phi2), P2.y - p.TR3 * Math.cos(phi2));
+
+  return { Rc, P0, C1, phi1, P1, C2, phi2, P2, C3 };
+}
+
+// Evaluate point & inward normal on outer tread at given distance (arc or horiz) from X=0
+function sampleOuterTreadAt(tb, p, val) {
+  if (p.twMode === "arc") {
+    if (val <= p.TW1) {
+      const phi = val / p.TR1;
+      return {
+        p: pt(tb.C1.x + p.TR1 * Math.sin(phi), tb.C1.y + p.TR1 * Math.cos(phi)),
+        n: pt(-Math.sin(phi), -Math.cos(phi)), phi
+      };
+    } else if (val <= p.TW1 + p.TW2) {
+      const phi = tb.phi1 + (val - p.TW1) / p.TR2;
+      return {
+        p: pt(tb.C2.x + p.TR2 * Math.sin(phi), tb.C2.y + p.TR2 * Math.cos(phi)),
+        n: pt(-Math.sin(phi), -Math.cos(phi)), phi
+      };
+    } else {
+      const phi = tb.phi2 + (val - p.TW1 - p.TW2) / p.TR3;
+      return {
+        p: pt(tb.C3.x + p.TR3 * Math.sin(phi), tb.C3.y + p.TR3 * Math.cos(phi)),
+        n: pt(-Math.sin(phi), -Math.cos(phi)), phi
+      };
+    }
+  } else {
+    if (val <= tb.P1.x) {
+      const phi = Math.asin(clamp(val / p.TR1, 0, 0.99));
+      return {
+        p: pt(val, tb.C1.y + p.TR1 * Math.cos(phi)),
+        n: pt(-Math.sin(phi), -Math.cos(phi)), phi
+      };
+    } else if (val <= tb.P2.x) {
+      const phi = Math.asin(clamp((val - tb.C2.x) / p.TR2, -0.99, 0.99));
+      return {
+        p: pt(val, tb.C2.y + p.TR2 * Math.cos(phi)),
+        n: pt(-Math.sin(phi), -Math.cos(phi)), phi
+      };
+    } else {
+      const phi = Math.asin(clamp((val - tb.C3.x) / p.TR3, -0.99, 0.99));
+      return {
+        p: pt(val, tb.C3.y + p.TR3 * Math.cos(phi)),
+        n: pt(-Math.sin(phi), -Math.cos(phi)), phi
+      };
+    }
+  }
+}
+
+// Compute under-tread base curves and 85% TW thickness 'a'
+function computeUnderTread(tb, p, utr3Override) {
+  const UTR1 = p.UTR1, UTR2 = p.UTR2, UTR3 = utr3Override !== undefined ? utr3Override : p.UTR3;
+  const UP0 = pt(0, tb.Rc - p.MGD);
+  const UC1 = pt(0, UP0.y - UTR1);
+
+  const hit1 = rayCircleHit(tb.P1, pt(-Math.sin(tb.phi1), -Math.cos(tb.phi1)), UC1, UTR1);
+  const UP1 = hit1 ? hit1.p : pt(tb.P1.x, tb.P1.y - p.MGD);
+  const uphi1 = Math.atan2(UP1.x - UC1.x, UP1.y - UC1.y);
+
+  const UC2 = pt(UP1.x - UTR2 * Math.sin(uphi1), UP1.y - UTR2 * Math.cos(uphi1));
+  const hit2 = rayCircleHit(tb.P2, pt(-Math.sin(tb.phi2), -Math.cos(tb.phi2)), UC2, UTR2);
+  const UP2 = hit2 ? hit2.p : pt(tb.P2.x, tb.P2.y - p.MGD);
+  const uphi2 = Math.atan2(UP2.x - UC2.x, UP2.y - UC2.y);
+
+  const UC3 = pt(UP2.x - UTR3 * Math.sin(uphi2), UP2.y - UTR3 * Math.cos(uphi2));
+
+  // Measure 'a' at 85% of TW/2
+  const halfTW = p.TW1 + p.TW2 + p.TW3;
+  const pos85 = 0.85 * halfTW;
+  const q85 = sampleOuterTreadAt(tb, p, pos85);
+  // Determine which under-tread arc the normal ray hits
+  let cUse = UC3, rUse = UTR3;
+  if (pos85 <= p.TW1) { cUse = UC1; rUse = UTR1; }
+  else if (pos85 <= p.TW1 + p.TW2) { cUse = UC2; rUse = UTR2; }
+  const hit85 = rayCircleHit(q85.p, q85.n, cUse, rUse);
+  const UP85 = hit85 ? hit85.p : pt(q85.p.x + q85.n.x * p.MGD, q85.p.y + q85.n.y * p.MGD);
+  const a85 = dist(q85.p, UP85);
+
+  return { UP0, UC1, UP1, uphi1, UC2, UP2, uphi2, UC3, UTR3, q85, UP85, a85 };
+}
+
+// Solve UTR3 given target a85
+function solveUTR3ForA85(p, targetA) {
+  const tb = computeOuterTreadBase(p);
+  let lo = 25.0, hi = 1500.0;
+  // Note: larger UTR3 -> flatter Under TR3 -> smaller depth 'a' at shoulder; smaller UTR3 -> steeper drop -> larger 'a'
+  const fLo = computeUnderTread(tb, p, lo).a85 - targetA;
+  const fHi = computeUnderTread(tb, p, hi).a85 - targetA;
+  if (fLo * fHi > 0) return p.UTR3;
+  for (let i = 0; i < 28; i++) {
+    const mid = 0.5 * (lo + hi);
+    const fMid = computeUnderTread(tb, p, mid).a85 - targetA;
+    if (fLo * fMid <= 0) hi = mid; else lo = mid;
+  }
+  return Math.round(0.5 * (lo + hi) * 100) / 100;
+}
+
+// Compute direct-tangent LSR for current SW, Ysw, RW, RD, Fh, Fr
+function computeAutoTangentLSR(p) {
+  const Ysw = p.OD / 2 - p.USH;
+  const xF = p.RW / 2 + p.Fr;
+  const yF = p.RD / 2 + p.Fh;
+  const A = p.SW / 2 - xF;
+  const B = Ysw - yF;
+  const denom = 2 * (A + p.Fr);
+  if (denom <= 1e-3) return p.LSR;
+  return Math.max(8, Math.round(((A * A + B * B - p.Fr * p.Fr) / denom) * 100) / 100);
+}
+
+// ============================================================================
+// 3. FULL MOLD PROFILE SOLVER
+// ============================================================================
+function solveMoldProfile(p) {
+  const warnings = [];
+  const Rc = p.OD / 2;
+  const Rr = p.RD / 2;
+  const SH = Rc - Rr;
+  const Ysw = Rc - p.USH;
+  const PSW = pt(p.SW / 2, Ysw);
+  const PHeel = pt(p.RW / 2, Rr);
+
+  // 1) Outer Tread Base
+  const tb = computeOuterTreadBase(p);
+  let PP, phiP, USR = p.USR, TW3 = p.TW3;
+
+  if (p.pMode === "tw") {
+    if (p.twMode === "arc") {
+      phiP = tb.phi2 + TW3 / p.TR3;
+    } else {
+      const xP = tb.P2.x + TW3;
+      phiP = Math.asin(clamp((xP - tb.C3.x) / p.TR3, -0.98, 0.98));
+    }
+    PP = pt(tb.C3.x + p.TR3 * Math.sin(phiP), tb.C3.y + p.TR3 * Math.cos(phiP));
+    const dx = p.SW / 2 - PP.x;
+    const dy = PP.y - Ysw;
+    if (dx > 1.0 && dy > 1.0) {
+      USR = (dx * dx + dy * dy) / (2 * dx);
+      p.USR = Math.round(USR * 100) / 100;
+    } else {
+      warnings.push("P-Point가 단면폭(SW/2) 또는 SW 높이를 벗어났습니다.");
+    }
+  } else {
+    // USR fixed -> intersect TR3 & USR to find PP
+    const CU_try = pt(p.SW / 2 - USR, Ysw);
+    const ints = circleIntersections(tb.C3, p.TR3, CU_try, USR).filter(q => q.x > tb.P2.x && q.y > Ysw);
+    if (ints.length) {
+      ints.sort((a, b) => b.x - a.x);
+      PP = ints[0];
+      phiP = Math.atan2(PP.x - tb.C3.x, PP.y - tb.C3.y);
+      TW3 = p.twMode === "arc" ? (phiP - tb.phi2) * p.TR3 : (PP.x - tb.P2.x);
+      p.TW3 = Math.round(Math.max(1, TW3) * 100) / 100;
+      p.TW = Math.round(2 * (p.TW1 + p.TW2 + p.TW3) * 100) / 100;
+    } else {
+      warnings.push("지정한 USR과 TR3 원호가 교차하지 않아 근사 P-Point를 사용합니다.");
+      phiP = tb.phi2 + TW3 / p.TR3;
+      PP = pt(tb.C3.x + p.TR3 * Math.sin(phiP), tb.C3.y + p.TR3 * Math.cos(phiP));
+    }
+  }
+  const CU = pt(p.SW / 2 - USR, Ysw);
+
+  // 2) Outer Shoulder Fillet (ShRu) between (C3, TR3) and (CU, USR)
+  let shru = null;
+  if (p.ShRu > 0.5 && p.ShRu < p.TR3 - 1 && p.ShRu < USR - 1) {
+    const cands = circleIntersections(tb.C3, p.TR3 - p.ShRu, CU, USR - p.ShRu);
+    const valid = cands.filter(c => c.x > 0 && c.y > Ysw);
+    if (valid.length) {
+      valid.sort((a, b) => dist(a, PP) - dist(b, PP));
+      const c = valid[0];
+      const d3 = dist(tb.C3, c), du = dist(CU, c);
+      const t1 = pt(tb.C3.x + p.TR3 * (c.x - tb.C3.x) / d3, tb.C3.y + p.TR3 * (c.y - tb.C3.y) / d3);
+      const t2 = pt(CU.x + USR * (c.x - CU.x) / du, CU.y + USR * (c.y - CU.y) / du);
+      shru = { c, r: p.ShRu, t1, t2 };
+    } else {
+      warnings.push("ShRu 반경이 너무 커서 접선 필렛을 형성할 수 없습니다.");
+    }
+  }
+
+  // 3) Under-Tread & ShRl
+  const ut = computeUnderTread(tb, p);
+  let shrl = null;
+  if (p.ShRl > 0.5 && p.ShRl < ut.UTR3 - 1 && p.ShRl < USR - 1) {
+    const cands = circleIntersections(ut.UC3, ut.UTR3 - p.ShRl, CU, USR - p.ShRl);
+    const valid = cands.filter(c => c.x > 0 && c.y > Ysw - 10);
+    if (valid.length) {
+      valid.sort((a, b) => b.x - a.x);
+      const c = valid[0];
+      const du3 = dist(ut.UC3, c), du = dist(CU, c);
+      const t1 = pt(ut.UC3.x + ut.UTR3 * (c.x - ut.UC3.x) / du3, ut.UC3.y + ut.UTR3 * (c.y - ut.UC3.y) / du3);
+      const t2 = pt(CU.x + USR * (c.x - CU.x) / du, CU.y + USR * (c.y - CU.y) / du);
+      shrl = { c, r: p.ShRl, t1, t2 };
+    } else {
+      warnings.push("ShRl 반경 조건에서 Under TR3와 USR 접선을 찾을 수 없습니다.");
+    }
+  }
+
+  // 4) Decoration Groove & Bar around Mold Parting Diameter
+  const Ympd = p.MPD / 2;
+  let deco = null;
+  const usrTopY = shru ? shru.t2.y : PP.y;
+  if (p.useDeco && Ympd > Ysw + 5 && Ympd < usrTopY - 4) {
+    const phiM = Math.asin(clamp((Ympd - CU.y) / USR, -0.98, 0.98));
+    const PM = pt(CU.x + USR * Math.cos(phiM), Ympd);
+    const rg = clamp(p.DecoG, 0.2, 2.5);
+    const rb = clamp(p.DecoB, 0.2, 2.0);
+    // Groove center slightly above PM on USR, Bar slightly below PM on USR
+    const phiG = phiM + (rg * 1.8) / USR;
+    const CG = pt(CU.x + USR * Math.cos(phiG), CU.y + USR * Math.sin(phiG));
+    const gTop = pt(CG.x - rg * Math.sin(phiG), CG.y + rg * Math.cos(phiG));
+    const gMid = pt(CG.x - rg * Math.cos(phiG), CG.y - rg * Math.sin(phiG));
+    const gBot = pt(CG.x + rg * Math.sin(phiG), CG.y - rg * Math.cos(phiG));
+
+    const phiB = phiM - (rb * 2.0) / USR;
+    const CB = pt(CU.x + USR * Math.cos(phiB), CU.y + USR * Math.sin(phiB));
+    const bTop = pt(CU.x + USR * Math.cos(phiB + rb / USR), CU.y + USR * Math.sin(phiB + rb / USR));
+    const bBot = pt(CU.x + (USR + rb) * Math.cos(phiB - rb / USR), CU.y + (USR + rb) * Math.sin(phiB - rb / USR));
+    const swGaugeEnd = pt(CU.x + USR + rb, Ysw);
+    deco = { PM, Ympd, CG, rg, gTop, gMid, gBot, CB, rb, bTop, bBot, swGaugeEnd };
+  }
+
+  // 5) Lower Sidewall (LSR) & Rim Flange (Fr, Fh)
+  const CL = pt(p.SW / 2 - p.LSR, Ysw);
+  const PFlangeStart = pt(p.RW / 2, Rr + p.Fh);
+  const CF = pt(p.RW / 2 + p.Fr, Rr + p.Fh);
+
+  const dxLF = CL.x - CF.x, dyLF = CL.y - CF.y;
+  const DLF = Math.hypot(dxLF, dyLF);
+  let PF, PL, lowerMode = "tangent";
+  if (DLF >= p.LSR + p.Fr - 1e-4) {
+    const angVec = Math.atan2(-dyLF, dxLF);
+    const alpha = angVec + Math.acos(clamp(-(p.LSR + p.Fr) / DLF, -1, 1));
+    PF = pt(CF.x - p.Fr * Math.cos(alpha), CF.y + p.Fr * Math.sin(alpha));
+    PL = pt(CL.x + p.LSR * Math.cos(alpha), CL.y - p.LSR * Math.sin(alpha));
+  } else {
+    warnings.push("LSR 반경이 커서 Fr 원호와 겹칩니다 ('접선맞춤' 버튼 권장).");
+    lowerMode = "intersect";
+    const ints = circleIntersections(CL, p.LSR, CF, p.Fr);
+    const pMid = ints.length ? ints[0] : pt(0.5 * (PSW.x + PFlangeStart.x), 0.5 * (Ysw + PFlangeStart.y));
+    PF = pMid; PL = pMid;
+  }
+
+  // 6) PRB (Rim Protector Bar)
+  let prb = null;
+  if (p.usePRB && lowerMode === "tangent") {
+    const Ynose = Rr + p.Fh + p.PRBH;
+    if (Ynose > PF.y + 2 && Ynose < Ysw - 5) {
+      let xBase;
+      if (Ynose >= PL.y) {
+        xBase = CL.x + Math.sqrt(Math.max(0, p.LSR * p.LSR - (Ysw - Ynose) * (Ysw - Ynose)));
+      } else {
+        const t = (Ynose - PF.y) / Math.max(1e-5, PL.y - PF.y);
+        xBase = PF.x + t * (PL.x - PF.x);
+      }
+      const CN = pt(xBase + p.PRBW - p.PRBR, Ynose);
+      const Rup = 26.0;
+      const cands = circleIntersections(CL, p.LSR + Rup, CN, p.PRBR + Rup).filter(c => c.x > CN.x);
+      const dnx = CN.x - CF.x, dny = CN.y - CF.y;
+      const Dn = Math.hypot(dnx, dny);
+      if (cands.length && Dn > p.PRBR + p.Fr + 0.2) {
+        cands.sort((a, b) => b.y - a.y);
+        const cpu = cands[0];
+        const tl = pt(CL.x + p.LSR * (cpu.x - CL.x) / (p.LSR + Rup), CL.y + p.LSR * (cpu.y - CL.y) / (p.LSR + Rup));
+        const tn = pt(CN.x + p.PRBR * (cpu.x - CN.x) / (p.PRBR + Rup), CN.y + p.PRBR * (cpu.y - CN.y) / (p.PRBR + Rup));
+        const angN = Math.atan2(-dny, dnx);
+        const bAng = angN + Math.acos(clamp(-(p.PRBR + p.Fr) / Dn, -1, 1));
+        const pnLo = pt(CN.x + p.PRBR * Math.cos(bAng), CN.y - p.PRBR * Math.sin(bAng));
+        const pfLo = pt(CF.x - p.Fr * Math.cos(bAng), CF.y + p.Fr * Math.sin(bAng));
+        if (tl.y < Ysw - 0.5 && tl.y > tn.y && pfLo.y > PFlangeStart.y + 0.2) {
+          prb = { cpu, Rup, CN, rNose: p.PRBR, tl, tn, pnLo, pfLo, tip: pt(CN.x + p.PRBR, Ynose) };
+        }
+      }
+    }
+    if (!prb) warnings.push("PRB 치수가 하부 사이드월 범위를 벗어나 기본 LSR로 표시됩니다.");
+  }
+
+  // 7) Bead Heel Radius & Dual-Taper Bead Seat (theta1, theta2)
+  const th1 = p.theta1 * DEG, th2 = p.theta2 * DEG;
+  const rh = clamp(p.HeelR, 0.5, p.Fh + 5);
+  const CHeel = pt(p.RW / 2 - rh, Rr + rh * (1 - Math.sin(th1)) / Math.cos(th1));
+  const THeelWall = pt(p.RW / 2, CHeel.y);
+  const THeelSeat = pt(CHeel.x + rh * Math.sin(th1), CHeel.y - rh * Math.cos(th1));
+
+  const xKink = p.RW / 2 - Math.max(p.BW1, (p.RW / 2 - THeelSeat.x) + 1.0);
+  const PKink = pt(xKink, Rr - (p.RW / 2 - xKink) * Math.tan(th1));
+  const xToe = p.RW / 2 - Math.max(p.BW, p.BW1 + 2.0);
+  const PToe = pt(xToe, PKink.y - (xKink - xToe) * Math.tan(th2));
+
+  // 8) Assemble Right-Half Analytical Entities (for rendering & DXF export)
+  const outerSegs = [];
+  const underSegs = [];
+  const constSegs = [];
+  const subSegs = [];
+
+  // Outer tread
+  outerSegs.push({ type: "arc", c: tb.C1, r: p.TR1, p1: tb.P0, p2: tb.P1, tag: "TR1" });
+  outerSegs.push({ type: "arc", c: tb.C2, r: p.TR2, p1: tb.P1, p2: tb.P2, tag: "TR2" });
+  if (shru) {
+    outerSegs.push({ type: "arc", c: tb.C3, r: p.TR3, p1: tb.P2, p2: shru.t1, tag: "TR3" });
+    outerSegs.push({ type: "arc", c: shru.c, r: shru.r, p1: shru.t1, p2: shru.t2, tag: "ShRu" });
+    constSegs.push({ type: "arc", c: tb.C3, r: p.TR3, p1: shru.t1, p2: PP, tag: "P_ext1" });
+    constSegs.push({ type: "arc", c: CU, r: USR, p1: PP, p2: shru.t2, tag: "P_ext2" });
+    outerSegs.push({ type: "arc", c: CU, r: USR, p1: shru.t2, p2: PSW, tag: "USR" });
+  } else {
+    outerSegs.push({ type: "arc", c: tb.C3, r: p.TR3, p1: tb.P2, p2: PP, tag: "TR3" });
+    outerSegs.push({ type: "arc", c: CU, r: USR, p1: PP, p2: PSW, tag: "USR" });
+  }
+
+  // Decoration sub-features
+  if (deco) {
+    subSegs.push({ type: "arc", c: deco.CG, r: deco.rg, p1: deco.gTop, p2: deco.gMid, tag: "DecoGroove1" });
+    subSegs.push({ type: "arc", c: deco.CG, r: deco.rg, p1: deco.gMid, p2: deco.gBot, tag: "DecoGroove2" });
+    subSegs.push({ type: "line", p1: deco.bTop, p2: deco.bBot, tag: "DecoBarStep" });
+    subSegs.push({ type: "arc", c: CU, r: USR + deco.rb, p1: deco.bBot, p2: deco.swGaugeEnd, tag: "DecoGauge" });
+  }
+
+  // Lower sidewall + PRB + Flange + Heel + Bead Seat
+  if (prb) {
+    outerSegs.push({ type: "arc", c: CL, r: p.LSR, p1: PSW, p2: prb.tl, tag: "LSR_top" });
+    outerSegs.push({ type: "arc", c: prb.cpu, r: prb.Rup, p1: prb.tl, p2: prb.tn, tag: "PRB_up" });
+    outerSegs.push({ type: "arc", c: prb.CN, r: prb.rNose, p1: prb.tn, p2: prb.pnLo, tag: "PRB_nose" });
+    outerSegs.push({ type: "line", p1: prb.pnLo, p2: prb.pfLo, tag: "PRB_ledge" });
+    outerSegs.push({ type: "arc", c: CF, r: p.Fr, p1: prb.pfLo, p2: PFlangeStart, tag: "Fr" });
+    // Base reference LSR behind PRB
+    constSegs.push({ type: "arc", c: CL, r: p.LSR, p1: prb.tl, p2: PL, tag: "LSR_base" });
+    if (dist(PL, PF) > 0.05) constSegs.push({ type: "line", p1: PL, p2: PF, tag: "LSR_Fr_base" });
+    constSegs.push({ type: "arc", c: CF, r: p.Fr, p1: PF, p2: prb.pfLo, tag: "Fr_base" });
+  } else {
+    outerSegs.push({ type: "arc", c: CL, r: p.LSR, p1: PSW, p2: PL, tag: "LSR" });
+    if (dist(PL, PF) > 0.05) outerSegs.push({ type: "line", p1: PL, p2: PF, tag: "LSR_Fr_tan" });
+    outerSegs.push({ type: "arc", c: CF, r: p.Fr, p1: PF, p2: PFlangeStart, tag: "Fr" });
+  }
+
+  if (PFlangeStart.y > THeelWall.y + 0.02) {
+    outerSegs.push({ type: "line", p1: PFlangeStart, p2: THeelWall, tag: "FlangeWall" });
+  }
+  outerSegs.push({ type: "arc", c: CHeel, r: rh, p1: THeelWall, p2: THeelSeat, tag: "HeelR" });
+  outerSegs.push({ type: "line", p1: THeelSeat, p2: PKink, tag: "BeadSeat1" });
+  outerSegs.push({ type: "line", p1: PKink, p2: PToe, tag: "BeadSeat2" });
+  // Bead toe inner vertical return stub (for mold bead ring visual)
+  const PToeTop = pt(PToe.x, PToe.y + 3.0);
+  constSegs.push({ type: "line", p1: PToe, p2: PToeTop, tag: "BeadToeStub" });
+
+  // Under-tread segments
+  underSegs.push({ type: "arc", c: ut.UC1, r: p.UTR1, p1: ut.UP0, p2: ut.UP1, tag: "UnderTR1" });
+  underSegs.push({ type: "arc", c: ut.UC2, r: p.UTR2, p1: ut.UP1, p2: ut.UP2, tag: "UnderTR2" });
+  if (shrl) {
+    underSegs.push({ type: "arc", c: ut.UC3, r: ut.UTR3, p1: ut.UP2, p2: shrl.t1, tag: "UnderTR3" });
+    underSegs.push({ type: "arc", c: shrl.c, r: shrl.r, p1: shrl.t1, p2: shrl.t2, tag: "ShRl" });
+  } else {
+    const phiEnd = ut.uphi2 + 0.25;
+    const upEnd = pt(ut.UC3.x + ut.UTR3 * Math.sin(phiEnd), ut.UC3.y + ut.UTR3 * Math.cos(phiEnd));
+    underSegs.push({ type: "arc", c: ut.UC3, r: ut.UTR3, p1: ut.UP2, p2: upEnd, tag: "UnderTR3" });
+  }
+
+  return {
+    p, Rc, Rr, SH, Ysw, PSW, PHeel, tb, PP, phiP, USR, CU, CL, CF,
+    shru, ut, shrl, deco, PFlangeStart, PF, PL, prb,
+    CHeel, rh, THeelWall, THeelSeat, PKink, PToe,
+    outerSegs, underSegs, constSegs, subSegs, warnings
+  };
+}
+</script>
+<script>
+// ============================================================================
+// 4. INTERACTIVE HIDPI CAD CANVAS RENDERER
+// ============================================================================
+const canvas = document.getElementById("cadCanvas");
+const ctx = canvas.getContext("2d");
+
+let view = { ox: 500, oy: 400, scale: 3.2, dragging: false, lx: 0, ly: 0 };
+
+function worldToScreen(wx, wy) {
+  return { x: view.ox + wx * view.scale, y: view.oy - wy * view.scale };
+}
+function screenToWorld(sx, sy) {
+  return { x: (sx - view.ox) / view.scale, y: (view.oy - sy) / view.scale };
+}
+
+function resizeCanvas(fitAfter) {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.max(100, Math.floor(rect.width * dpr));
+  canvas.height = Math.max(100, Math.floor((rect.height - 36) * dpr));
+  canvas.style.width = rect.width + "px";
+  canvas.style.height = (rect.height - 36) + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (fitAfter) zoomToBox("fit");
+  else renderCAD();
+}
+
+function zoomToBox(mode) {
+  if (!lastModel) return;
+  const m = lastModel;
+  const w = canvas.clientWidth || 900;
+  const h = canvas.clientHeight || 600;
+  let xMin, xMax, yMin, yMax;
+
+  if (mode === "shoulder") {
+    xMin = m.tb.P1.x - 10; xMax = m.p.SW / 2 + 18;
+    yMin = m.Ysw - 8; yMax = m.Rc + 14;
+  } else if (mode === "bead") {
+    xMin = m.PToe.x - 18; xMax = m.p.SW / 2 + 22;
+    yMin = m.PToe.y - 10; yMax = m.Ysw + 10;
+  } else if (mode === "left") {
+    xMin = -m.p.SW / 2 - 28; xMax = -m.PToe.x + 15;
+    yMin = m.Rr - 10; yMax = m.PP.y + 12;
+  } else if (layers.halfOnly) {
+    xMin = -18; xMax = m.p.SW / 2 + 42;
+    yMin = m.Rr - 26; yMax = m.Rc + 30;
+  } else {
+    xMin = -m.p.SW / 2 - 46; xMax = m.p.SW / 2 + 44;
+    yMin = m.Rr - 28; yMax = m.Rc + 34;
+  }
+
+  const padX = 40, padY = 52;
+  const sx = (w - padX * 2) / Math.max(10, xMax - xMin);
+  const sy = (h - padY * 2) / Math.max(10, yMax - yMin);
+  view.scale = Math.min(sx, sy);
+  const cx = 0.5 * (xMin + xMax);
+  const cy = 0.5 * (yMin + yMax);
+  view.ox = w / 2 - cx * view.scale;
+  view.oy = h / 2 + cy * view.scale + 10;
+  renderCAD();
+}
+
+// Draw exact analytical world segment (supports X-mirroring via signX = 1 or -1)
+function strokeSeg(seg, signX = 1) {
+  ctx.beginPath();
+  if (seg.type === "line") {
+    const a = worldToScreen(seg.p1.x * signX, seg.p1.y);
+    const b = worldToScreen(seg.p2.x * signX, seg.p2.y);
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+  } else if (seg.type === "arc") {
+    const cx = seg.c.x * signX, cy = seg.c.y;
+    const ax = seg.p1.x * signX, ay = seg.p1.y;
+    const bx = seg.p2.x * signX, by = seg.p2.y;
+    const sc = worldToScreen(cx, cy);
+    const sa = worldToScreen(ax, ay);
+    const sb = worldToScreen(bx, by);
+    const angA = Math.atan2(sa.y - sc.y, sa.x - sc.x);
+    const angB = Math.atan2(sb.y - sc.y, sb.x - sc.x);
+    const crossW = (ax - cx) * (by - cy) - (ay - cy) * (bx - cx);
+    ctx.arc(sc.x, sc.y, seg.r * view.scale, angA, angB, crossW > 0);
+  }
+  ctx.stroke();
+}
+
+function drawGreenCross(wx, wy, sz = 4) {
+  const s = worldToScreen(wx, wy);
+  ctx.save();
+  ctx.strokeStyle = "#16a34a";
+  ctx.lineWidth = 1.3;
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(s.x - sz, s.y); ctx.lineTo(s.x + sz, s.y);
+  ctx.moveTo(s.x, s.y - sz); ctx.lineTo(s.x, s.y + sz);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Screen-space CAD Arrowhead at (x, y) pointing along angle 'ang'
+function drawArrowHead(x, y, ang, len = 7.5, wid = 2.6, color) {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x - len * Math.cos(ang) + wid * Math.sin(ang), y - len * Math.sin(ang) - wid * Math.cos(ang));
+  ctx.lineTo(x - len * Math.cos(ang) - wid * Math.sin(ang), y - len * Math.sin(ang) + wid * Math.cos(ang));
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawDimText(txt, sx, sy, rotRad = 0, align = "center", bgHalo = true, color = null, fontSize = 11) {
+  const isDark = document.body.classList.contains("dark-mode");
+  const fg = color || (isDark ? "#e2e8f0" : "#0f172a");
+  const bg = isDark ? "rgba(13,19,33,0.86)" : "rgba(255,255,255,0.88)";
+  ctx.save();
+  ctx.translate(sx, sy);
+  ctx.rotate(rotRad);
+  ctx.font = `600 ${fontSize}px 'Malgun Gothic', Segoe UI, sans-serif`;
+  ctx.textAlign = align;
+  ctx.textBaseline = "middle";
+  if (bgHalo) {
+    const mw = ctx.measureText(txt).width + 4;
+    const ox = align === "left" ? -2 : align === "right" ? -mw + 2 : -mw / 2;
+    ctx.fillStyle = bg;
+    ctx.fillRect(ox, -fontSize * 0.62, mw, fontSize * 1.24);
+  }
+  ctx.fillStyle = fg;
+  ctx.fillText(txt, 0, 0);
+  ctx.restore();
+}
+
+function drawLinearDim(w1, w2, offsetPx, label, color, oneSidedFromW1 = false) {
+  const s1 = worldToScreen(w1.x, w1.y);
+  const s2 = worldToScreen(w2.x, w2.y);
+  const dx = s2.x - s1.x, dy = s2.y - s1.y;
+  const L = Math.hypot(dx, dy);
+  if (L < 2) return;
+  const ux = dx / L, uy = dy / L;
+  const nx = -uy, ny = ux;
+  const d1 = { x: s1.x + nx * offsetPx, y: s1.y + ny * offsetPx };
+  const d2 = { x: s2.x + nx * offsetPx, y: s2.y + ny * offsetPx };
+  const extSign = offsetPx >= 0 ? 1 : -1;
+
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 0.9;
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  if (!oneSidedFromW1) {
+    ctx.moveTo(s1.x + nx * 2 * extSign, s1.y + ny * 2 * extSign);
+    ctx.lineTo(d1.x + nx * 5 * extSign, d1.y + ny * 5 * extSign);
+  }
+  ctx.moveTo(s2.x + nx * 2 * extSign, s2.y + ny * 2 * extSign);
+  ctx.lineTo(d2.x + nx * 5 * extSign, d2.y + ny * 5 * extSign);
+  ctx.moveTo(d1.x, d1.y);
+  ctx.lineTo(d2.x, d2.y);
+  ctx.stroke();
+  ctx.restore();
+
+  const ang = Math.atan2(dy, dx);
+  if (!oneSidedFromW1) drawArrowHead(d1.x, d1.y, ang + Math.PI, 7, 2.4, color);
+  drawArrowHead(d2.x, d2.y, ang, 7, 2.4, color);
+
+  let textAng = ang;
+  if (textAng > Math.PI / 2) textAng -= Math.PI;
+  if (textAng < -Math.PI / 2) textAng += Math.PI;
+  const mx = 0.5 * (d1.x + d2.x) - Math.sin(textAng) * 8;
+  const my = 0.5 * (d1.y + d2.y) - Math.cos(textAng) * 8;
+  drawDimText(label, mx, my, textAng, "center", true, color);
+}
+
+function drawRadiusLeader(pCurve, dirInwardUnit, lengthPx, label, color, fromCenterPt = null) {
+  const sTip = worldToScreen(pCurve.x, pCurve.y);
+  let sTail;
+  if (fromCenterPt) {
+    sTail = worldToScreen(fromCenterPt.x, fromCenterPt.y);
+  } else {
+    // dirInwardUnit in world (dx, dy) -> screen (dx, -dy)
+    sTail = { x: sTip.x + dirInwardUnit.x * lengthPx, y: sTip.y - dirInwardUnit.y * lengthPx };
+  }
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 0.9;
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(sTail.x, sTail.y);
+  ctx.lineTo(sTip.x, sTip.y);
+  ctx.stroke();
+  ctx.restore();
+
+  const ang = Math.atan2(sTip.y - sTail.y, sTip.x - sTail.x);
+  drawArrowHead(sTip.x, sTip.y, ang, 7.5, 2.5, color);
+
+  let tAng = ang;
+  if (tAng > Math.PI / 2) tAng -= Math.PI;
+  if (tAng < -Math.PI / 2) tAng += Math.PI;
+  const frac = fromCenterPt ? 0.62 : 0.58;
+  const tx = sTail.x + (sTip.x - sTail.x) * frac - Math.sin(tAng) * 8;
+  const ty = sTail.y + (sTip.y - sTail.y) * frac - Math.cos(tAng) * 8;
+  drawDimText(label, tx, ty, tAng, "center", true, color);
+}
+
+function drawCallout(pTarget, dxPx, dyPx, shelfPx, text, color) {
+  const s = worldToScreen(pTarget.x, pTarget.y);
+  const k = { x: s.x + dxPx, y: s.y + dyPx };
+  const e = { x: k.x + shelfPx, y: k.y };
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 0.95;
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(s.x, s.y);
+  ctx.lineTo(k.x, k.y);
+  ctx.lineTo(e.x, e.y);
+  ctx.stroke();
+  ctx.restore();
+  drawArrowHead(s.x, s.y, Math.atan2(s.y - k.y, s.x - k.x), 7, 2.4, color);
+  const align = shelfPx >= 0 ? "left" : "right";
+  drawDimText(text, k.x + (shelfPx >= 0 ? 4 : -4), k.y - 8, 0, align, false, color);
+}
+
+// Curved arc dimension at offset 'offWorld' outward from circle (c, r) between pA and pB
+function drawArcDim(c, r, pA, pB, offWorld, label, color) {
+  const rDim = r + offWorld;
+  const dA = dist(c, pA), dB = dist(c, pB);
+  const eA = pt(c.x + rDim * (pA.x - c.x) / dA, c.y + rDim * (pA.y - c.y) / dA);
+  const eB = pt(c.x + rDim * (pB.x - c.x) / dB, c.y + rDim * (pB.y - c.y) / dB);
+  const eA2 = pt(c.x + (rDim + 2.5) * (pA.x - c.x) / dA, c.y + (rDim + 2.5) * (pA.y - c.y) / dA);
+  const eB2 = pt(c.x + (rDim + 2.5) * (pB.x - c.x) / dB, c.y + (rDim + 2.5) * (pB.y - c.y) / dB);
+
+  const sc = worldToScreen(c.x, c.y);
+  const sPA = worldToScreen(pA.x, pA.y), sPB = worldToScreen(pB.x, pB.y);
+  const sEA = worldToScreen(eA.x, eA.y), sEB = worldToScreen(eB.x, eB.y);
+  const sEA2 = worldToScreen(eA2.x, eA2.y), sEB2 = worldToScreen(eB2.x, eB2.y);
+
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 0.9;
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(sPA.x, sPA.y); ctx.lineTo(sEA2.x, sEA2.y);
+  ctx.moveTo(sPB.x, sPB.y); ctx.lineTo(sEB2.x, sEB2.y);
+  ctx.stroke();
+
+  const angA = Math.atan2(sEA.y - sc.y, sEA.x - sc.x);
+  const angB = Math.atan2(sEB.y - sc.y, sEB.x - sc.x);
+  const crossW = (eA.x - c.x) * (eB.y - c.y) - (eA.y - c.y) * (eB.x - c.x);
+  ctx.beginPath();
+  ctx.arc(sc.x, sc.y, rDim * view.scale, angA, angB, crossW > 0);
+  ctx.stroke();
+  ctx.restore();
+
+  // Tangential arrowheads at sEA and sEB
+  const dirSgn = crossW > 0 ? -1 : 1; // screen sweep direction
+  drawArrowHead(sEA.x, sEA.y, angA - dirSgn * Math.PI / 2, 7, 2.3, color);
+  drawArrowHead(sEB.x, sEB.y, angB + dirSgn * Math.PI / 2, 7, 2.3, color);
+
+  const midW = pt(0.5 * (eA.x + eB.x), 0.5 * (eA.y + eB.y));
+  const dm = dist(c, midW);
+  const arcMid = worldToScreen(c.x + rDim * (midW.x - c.x) / dm, c.y + rDim * (midW.y - c.y) / dm);
+  let tAng = Math.atan2(sEB.y - sEA.y, sEB.x - sEA.x);
+  if (tAng > Math.PI / 2) tAng -= Math.PI;
+  if (tAng < -Math.PI / 2) tAng += Math.PI;
+  drawDimText(label, arcMid.x - Math.sin(tAng) * 8, arcMid.y - Math.cos(tAng) * 8, tAng, "center", true, color);
+}
+
+// ============================================================================
+// 5. MAIN CAD RENDERING PIPELINE
+// ============================================================================
+function renderCAD() {
+  if (!lastModel) return;
+  const m = lastModel;
+  const p = m.p;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  const isDark = document.body.classList.contains("dark-mode");
+
+  ctx.clearRect(0, 0, w, h);
+
+  const colOuter = isDark ? "#f8fafc" : "#0f172a";
+  const colUnder = isDark ? "#38bdf8" : "#1e293b";
+  const colConst = isDark ? "#64748b" : "#475569";
+  const colDim   = isDark ? "#94a3b8" : "#1e293b";
+  const colBlue  = isDark ? "#60a5fa" : "#2563eb";
+
+  const signs = layers.halfOnly ? [1] : [1, -1];
+  const yAxisDatum = m.Rr - 21; // Foreshortened rotation axis reference bar as in CAD drawing
+
+  // --- A. Construction & Reference Dashed Lines ---
+  if (layers.const) {
+    ctx.save();
+    ctx.strokeStyle = colConst;
+    ctx.lineWidth = 1.0;
+    ctx.setLineDash([6, 5]);
+
+    // Tire Centerline (X = 0)
+    const cTop = worldToScreen(0, m.Rc + 6);
+    const cBot = worldToScreen(0, m.Rr - 6);
+    ctx.beginPath(); ctx.moveTo(cTop.x, cTop.y); ctx.lineTo(cBot.x, cBot.y); ctx.stroke();
+
+    // SW Horizontal Line
+    const swL = worldToScreen(layers.halfOnly ? 0 : -p.SW / 2, m.Ysw);
+    const swR = worldToScreen(p.SW / 2, m.Ysw);
+    ctx.beginPath(); ctx.moveTo(swL.x, swL.y); ctx.lineTo(swR.x, swR.y); ctx.stroke();
+
+    // RD Horizontal Line (Rim Seat Reference)
+    const rdL = worldToScreen(layers.halfOnly ? 0 : -p.RW / 2, m.Rr);
+    const rdR = worldToScreen(p.RW / 2, m.Rr);
+    ctx.beginPath(); ctx.moveTo(rdL.x, rdL.y); ctx.lineTo(rdR.x, rdR.y); ctx.stroke();
+
+    // RW Vertical Dashed Lines (from Heel up to Ysw)
+    for (const sgn of signs) {
+      const v1 = worldToScreen(sgn * p.RW / 2, m.Rr);
+      const v2 = worldToScreen(sgn * p.RW / 2, m.Ysw);
+      ctx.beginPath(); ctx.moveTo(v1.x, v1.y); ctx.lineTo(v2.x, v2.y); ctx.stroke();
+    }
+    ctx.restore();
+
+    // Radial Tread Segment Divider Lines (TW1, TW2 transitions)
+    ctx.save();
+    ctx.strokeStyle = colConst;
+    ctx.lineWidth = 0.9;
+    ctx.setLineDash([]);
+    for (const sgn of signs) {
+      for (const pair of [[m.tb.P1, m.ut.UP1], [m.tb.P2, m.ut.UP2]]) {
+        const a = worldToScreen(sgn * pair[0].x, pair[0].y);
+        const b = worldToScreen(sgn * pair[1].x, pair[1].y);
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      }
+    }
+    // P-Point sharp extensions & Base LSR behind PRB
+    ctx.strokeStyle = isDark ? "#94a3b8" : "#334155";
+    ctx.lineWidth = 0.95;
+    for (const sgn of signs) {
+      for (const seg of m.constSegs) strokeSeg(seg, sgn);
+    }
+    ctx.restore();
+  }
+
+  // --- B. Sub-Features (Decoration Groove/Bar & Gauge) ---
+  if (m.subSegs.length) {
+    ctx.save();
+    ctx.strokeStyle = colOuter;
+    ctx.lineWidth = 0.9;
+    for (const sgn of signs) {
+      for (const seg of m.subSegs) strokeSeg(seg, sgn);
+    }
+    ctx.restore();
+  }
+
+  // --- C. Under-Tread Contour ---
+  if (layers.under) {
+    ctx.save();
+    ctx.strokeStyle = colUnder;
+    ctx.lineWidth = 1.65;
+    for (const sgn of signs) {
+      for (const seg of m.underSegs) strokeSeg(seg, sgn);
+    }
+    ctx.restore();
+  }
+
+  // --- D. Main Outer Mold Profile Contour ---
+  ctx.save();
+  ctx.strokeStyle = colOuter;
+  ctx.lineWidth = 2.1;
+  for (const sgn of signs) {
+    for (const seg of m.outerSegs) strokeSeg(seg, sgn);
+  }
+  ctx.restore();
+
+  // --- E. Green '+' CAD Reference Points ---
+  if (layers.const) {
+    drawGreenCross(0, m.Rc);
+    if (layers.under) drawGreenCross(0, m.Rc - p.MGD);
+    for (const sgn of signs) {
+      drawGreenCross(sgn * p.SW / 2, m.Ysw);
+      drawGreenCross(sgn * p.RW / 2, m.Rr);
+      drawGreenCross(sgn * m.CU.x, m.CU.y);
+    }
+  }
+
+  // --- F. Blue Dashed Callout Circles (Left Side PRB & Decoration, matching diagram) ---
+  if (layers.callouts && !layers.halfOnly) {
+    ctx.save();
+    ctx.strokeStyle = colBlue;
+    ctx.lineWidth = 1.05;
+    ctx.setLineDash([5, 4]);
+    if (m.prb) {
+      const sc = worldToScreen(-m.prb.CN.x + 4, m.prb.CN.y + 1);
+      ctx.beginPath();
+      ctx.arc(sc.x, sc.y, 18 * view.scale, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (m.deco) {
+      const sg = worldToScreen(-m.deco.CG.x, m.deco.CG.y);
+      const sb = worldToScreen(-m.deco.CB.x, m.deco.CB.y);
+      ctx.beginPath(); ctx.arc(sg.x, sg.y, 4.2 * view.scale, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(sb.x, sb.y, 4.2 * view.scale, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // --- G. Complete Engineering Dimensions (Matching Uploaded Tire Mold Drawing) ---
+  if (layers.dims) {
+    // Bottom Reference Axis Line (Tire Rotation Axis Datum)
+    const axL = worldToScreen(layers.halfOnly ? -16 : -p.SW / 2 - 42, yAxisDatum);
+    const axR = worldToScreen(p.SW / 2 + 38, yAxisDatum);
+    ctx.save();
+    ctx.strokeStyle = colDim;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(axL.x, axL.y); ctx.lineTo(axR.x, axR.y); ctx.stroke();
+    ctx.restore();
+
+    // 1. Right Vertical Heights: USH, LSH, SH
+    drawCadVertDim(m.Ysw, m.Rc, p.SW / 2, p.SW / 2 + 16, `USH ${p.USH.toFixed(1)}`, colDim);
+    drawCadVertDim(m.Rr, m.Ysw, p.RW / 2, p.SW / 2 + 16, `LSH ${p.LSH.toFixed(1)}`, colDim);
+    drawCadVertDim(m.Rr, m.Rc, p.SW / 2, p.SW / 2 + 29, `SH ${m.SH.toFixed(1)}`, colDim);
+
+    // 2. Left Diameter Dims (OD, Mold Parting Diameter, RD)
+    if (!layers.halfOnly) {
+      const xOD = -p.SW / 2 - 32;
+      const xMPD = -p.SW / 2 - 19;
+      const xRD = -p.RW / 2 - 14;
+      drawCadVertDim(yAxisDatum, m.Rc, 0, xOD, `OD ${p.OD.toFixed(1)}`, colDim, true);
+      drawCadVertDim(yAxisDatum, p.MPD / 2, 0, xMPD, `Mold Parting Ø${p.MPD.toFixed(1)}`, colDim, true);
+      drawCadVertDim(yAxisDatum, m.Rr, -p.RW / 2, xRD, `RD ${p.RD.toFixed(1)}`, colDim, true);
+
+      // SW & RW Horizontal Dims
+      drawCadHorizDim(-p.SW / 2, p.SW / 2, m.Ysw, m.Ysw - 9, `SW ${p.SW.toFixed(1)}`, colDim);
+      drawCadHorizDim(-p.RW / 2, p.RW / 2, m.Rr, m.Rr - 13, `RW ${p.RW.toFixed(1)}`, colDim);
+    } else {
+      drawCadHorizDim(0, p.SW / 2, m.Ysw, m.Ysw - 9, `SW/2 ${(p.SW / 2).toFixed(1)}`, colDim);
+      drawCadHorizDim(0, p.RW / 2, m.Rr, m.Rr - 13, `RW/2 ${(p.RW / 2).toFixed(1)}`, colDim);
+    }
+
+    // 3. Top Tread Width Dims (TW, TW1, TW2, TW3)
+    drawArcDim(m.tb.C1, p.TR1, m.tb.P0, m.tb.P1, 8.5, `TW1 (${p.TW1.toFixed(1)})`, colDim);
+    drawArcDim(m.tb.C2, p.TR2, m.tb.P1, m.tb.P2, 8.5, `TW2 (${p.TW2.toFixed(1)})`, colDim);
+    drawArcDim(m.tb.C3, p.TR3, m.tb.P2, m.PP, 8.5, `TW3 (${p.TW3.toFixed(1)})`, colDim);
+    if (!layers.halfOnly) {
+      // Overall TW spanning Left P-Point to Right P-Point using equivalent crown arc
+      const rSpan = Math.max(p.TR1 * 0.95, (m.PP.x * m.PP.x + 400) / 20);
+      const cySpan = m.PP.y - Math.sqrt(Math.max(1, rSpan * rSpan - m.PP.x * m.PP.x));
+      drawArcDim(pt(0, cySpan), rSpan, pt(-m.PP.x, m.PP.y), m.PP, 19.5, `TW (${p.TW.toFixed(1)})`, colDim);
+    }
+
+    // 4. Center MGD & Left 85% TW 'a'
+    drawCadVertDim(m.Rc - p.MGD, m.Rc, 0, -4.5, `MGD ${p.MGD.toFixed(1)}`, colDim);
+    if (!layers.halfOnly && layers.under) {
+      const qOut = pt(-m.ut.q85.p.x, m.ut.q85.p.y);
+      const qIn  = pt(-m.ut.UP85.x, m.ut.UP85.y);
+      const nOut = pt(m.ut.q85.n.x, -m.ut.q85.n.y); // outward normal on left side (-n.x, -n.y -> wait: inward on right was (-sin,-cos), so inward on left is (+sin,-cos), outward on left is (-sin,+cos))
+      const outDir = pt(-Math.sin(m.ut.q85.phi), Math.cos(m.ut.q85.phi));
+      const sOut = worldToScreen(qOut.x, qOut.y);
+      const sIn  = worldToScreen(qIn.x, qIn.y);
+      const angOut = Math.atan2(-outDir.y, outDir.x);
+      // Outside opposing arrows for thickness 'a'
+      ctx.save();
+      ctx.strokeStyle = colDim; ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(sOut.x + Math.cos(angOut) * 14, sOut.y + Math.sin(angOut) * 14);
+      ctx.lineTo(sIn.x - Math.cos(angOut) * 14, sIn.y - Math.sin(angOut) * 14);
+      ctx.stroke();
+      ctx.restore();
+      drawArrowHead(sOut.x, sOut.y, angOut + Math.PI, 6.5, 2.2, colDim);
+      drawArrowHead(sIn.x, sIn.y, angOut, 6.5, 2.2, colDim);
+      drawDimText(`a=${m.ut.a85.toFixed(2)}`, 0.5 * (sOut.x + sIn.x) + 18, 0.5 * (sOut.y + sIn.y) + 2, 0, "left", true, colDim, 10.5);
+      drawCallout(qOut, 12, -22, 85, "TW의 85% 지점", colDim);
+    }
+
+    // 5. Tread & Under-Tread Radius Leaders (TR1~3, Under TR1~3)
+    const s1 = sampleOuterTreadAt(m.tb, p, p.TW1 * 0.36);
+    const s2 = sampleOuterTreadAt(m.tb, p, p.TW1 + p.TW2 * 0.38);
+    const s3 = sampleOuterTreadAt(m.tb, p, p.TW1 + p.TW2 + p.TW3 * 0.32);
+    drawRadiusLeader(s1.p, s1.n, 46, `TR1 (${p.TR1})`, colDim);
+    drawRadiusLeader(s2.p, s2.n, 46, `TR2 (${p.TR2})`, colDim);
+    drawRadiusLeader(s3.p, s3.n, 46, `TR3 (${p.TR3})`, colDim);
+
+    if (layers.under) {
+      const u1 = sampleOuterTreadAt(m.tb, p, p.TW1 * 0.62);
+      const u2 = sampleOuterTreadAt(m.tb, p, p.TW1 + p.TW2 * 0.64);
+      const u3 = sampleOuterTreadAt(m.tb, p, p.TW1 + p.TW2 + p.TW3 * 0.56);
+      const hu1 = rayCircleHit(u1.p, u1.n, m.ut.UC1, p.UTR1);
+      const hu2 = rayCircleHit(u2.p, u2.n, m.ut.UC2, p.UTR2);
+      const hu3 = rayCircleHit(u3.p, u3.n, m.ut.UC3, m.ut.UTR3);
+      if (hu1) drawRadiusLeader(hu1.p, u1.n, 50, `Under TR1 (${p.UTR1})`, colDim);
+      if (hu2) drawRadiusLeader(hu2.p, u2.n, 50, `Under TR2 (${p.UTR2})`, colDim);
+      if (hu3) drawRadiusLeader(hu3.p, u3.n, 50, `Under TR3 (${m.ut.UTR3})`, colDim);
+    }
+
+    // 6. P-Point, ShRu, ShRl, USR, LSR
+    drawCallout(m.PP, 14, -14, 52, "P Point", colDim);
+    if (m.shru) {
+      const midSu = pt(0.5 * (m.shru.t1.x + m.shru.t2.x), 0.5 * (m.shru.t1.y + m.shru.t2.y));
+      const dSu = dist(m.shru.c, midSu);
+      const pSu = pt(m.shru.c.x + m.shru.r * (midSu.x - m.shru.c.x) / dSu, m.shru.c.y + m.shru.r * (midSu.y - m.shru.c.y) / dSu);
+      const nSu = pt((m.shru.c.x - pSu.x) / m.shru.r, (m.shru.c.y - pSu.y) / m.shru.r);
+      drawRadiusLeader(pSu, nSu, 52, `ShRu (${p.ShRu})`, colDim);
+    }
+    if (m.shrl && layers.under) {
+      const midSl = pt(0.5 * (m.shrl.t1.x + m.shrl.t2.x), 0.5 * (m.shrl.t1.y + m.shrl.t2.y));
+      const dSl = dist(m.shrl.c, midSl);
+      const pSl = pt(m.shrl.c.x + m.shrl.r * (midSl.x - m.shrl.c.x) / dSl, m.shrl.c.y + m.shrl.r * (midSl.y - m.shrl.c.y) / dSl);
+      const nSl = pt((m.shrl.c.x - pSl.x) / m.shrl.r, (m.shrl.c.y - pSl.y) / m.shrl.r);
+      drawRadiusLeader(pSl, nSl, 52, `ShRl (${p.ShRl})`, colDim);
+    }
+
+    // USR & LSR directly from their true centers on SW horizontal line!
+    const phiUsrLbl = 0.36;
+    const pUsrTip = pt(m.CU.x + m.USR * Math.cos(phiUsrLbl), m.CU.y + m.USR * Math.sin(phiUsrLbl));
+    drawRadiusLeader(pUsrTip, pt(-Math.cos(phiUsrLbl), -Math.sin(phiUsrLbl)), 0, `USR (${m.USR.toFixed(1)})`, colDim, m.CU);
+
+    const phiLsrLbl = 0.52;
+    const pLsrTip = pt(m.CL.x + p.LSR * Math.cos(phiLsrLbl), m.CL.y - p.LSR * Math.sin(phiLsrLbl));
+    drawRadiusLeader(pLsrTip, pt(-Math.cos(phiLsrLbl), Math.sin(phiLsrLbl)), 0, `LSR (${p.LSR.toFixed(1)})`, colDim, m.CL);
+
+    // 7. Bead & Rim Flange Dims (Fh, Fr, Heel Radius, theta1, theta2)
+    drawCadVertDim(m.Rr, m.Rr + p.Fh, p.RW / 2, p.RW / 2 + 8.5, `Fh ${p.Fh}`, colDim);
+    const angFrMid = 0.55;
+    const pFrTip = pt(m.CF.x - p.Fr * Math.cos(angFrMid), m.CF.y + p.Fr * Math.sin(angFrMid));
+    drawRadiusLeader(pFrTip, pt(Math.cos(angFrMid), -Math.sin(angFrMid)), 0, `Fr (${p.Fr})`, colDim, m.CF);
+
+    const pHeelMid = pt(m.CHeel.x + m.rh * Math.cos(-0.65), m.CHeel.y + m.rh * Math.sin(-0.65));
+    drawRadiusLeader(pHeelMid, pt(-0.75, 0.66), 68, `Heel R (${p.HeelR})`, colDim);
+
+    // Bead seat angle arcs (theta1, theta2)
+    drawBeadAngleDim(m.PHeel, p.theta1, 13, `θ1 ${p.theta1}°`, colDim);
+    drawBeadAngleDim(m.PKink, p.theta2, 16, `θ2 ${p.theta2}°`, colDim);
+
+    // 8. Left Side Callouts (Decoration Groove, Decoration Bar, PRB)
+    if (!layers.halfOnly) {
+      if (m.deco) {
+        drawCallout(pt(-m.deco.CG.x, m.deco.CG.y), 18, 16, 98, "Decoration Groove", colDim);
+        drawCallout(pt(-m.deco.CB.x, m.deco.CB.y), 22, 30, 88, "Decoration Bar", colDim);
+      }
+      if (m.prb) {
+        drawCallout(pt(-m.prb.pnLo.x + 2, m.prb.pnLo.y - 2), 24, 14, 38, "PRB", colDim);
+      }
+    }
+  }
+}
+
+// Clean vertical CAD dimension between y1 and y2 at world column xDim
+function drawCadVertDim(y1, y2, xRef, xDim, label, color, singleArrowTop = false) {
+  const sRef1 = worldToScreen(xRef, y1), sRef2 = worldToScreen(xRef, y2);
+  const sD1 = worldToScreen(xDim, y1), sD2 = worldToScreen(xDim, y2);
+  const dir = xDim >= xRef ? 1 : -1;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 0.9;
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  if (!singleArrowTop) {
+    ctx.moveTo(sRef1.x + dir * 3, sRef1.y); ctx.lineTo(sD1.x + dir * 5, sD1.y);
+  }
+  ctx.moveTo(sRef2.x + dir * 3, sRef2.y); ctx.lineTo(sD2.x + dir * 5, sD2.y);
+  ctx.moveTo(sD1.x, sD1.y); ctx.lineTo(sD2.x, sD2.y);
+  ctx.stroke();
+  ctx.restore();
+
+  drawArrowHead(sD2.x, sD2.y, -Math.PI / 2, 7, 2.3, color);
+  if (!singleArrowTop) drawArrowHead(sD1.x, sD1.y, Math.PI / 2, 7, 2.3, color);
+
+  const midY = 0.5 * (sD1.y + sD2.y);
+  drawDimText(label, sD1.x - 9, midY, -Math.PI / 2, "center", true, color, 10.5);
+}
+
+// Clean horizontal CAD dimension between x1 and x2 at world row yDim
+function drawCadHorizDim(x1, x2, yRef, yDim, label, color) {
+  const sRef1 = worldToScreen(x1, yRef), sRef2 = worldToScreen(x2, yRef);
+  const sD1 = worldToScreen(x1, yDim), sD2 = worldToScreen(x2, yDim);
+  const dir = yDim <= yRef ? 1 : -1; // screen Y down is +1
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 0.9;
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(sRef1.x, sRef1.y + dir * 3); ctx.lineTo(sD1.x, sD1.y + dir * 5);
+  ctx.moveTo(sRef2.x, sRef2.y + dir * 3); ctx.lineTo(sD2.x, sD2.y + dir * 5);
+  ctx.moveTo(sD1.x, sD1.y); ctx.lineTo(sD2.x, sD2.y);
+  ctx.stroke();
+  ctx.restore();
+
+  drawArrowHead(sD1.x, sD1.y, Math.PI, 7, 2.3, color);
+  drawArrowHead(sD2.x, sD2.y, 0, 7, 2.3, color);
+  drawDimText(label, 0.5 * (sD1.x + sD2.x), sD1.y - 8, 0, "center", true, color, 11);
+}
+
+function drawBeadAngleDim(vertexW, degVal, rWorld, label, color) {
+  const sv = worldToScreen(vertexW.x, vertexW.y);
+  const rPx = Math.max(24, rWorld * view.scale);
+  const rad = degVal * DEG;
+  // Angle on left of vertex: from PI (horizontal left) to PI - rad (down-left in screen -> PI - rad? Wait: screen Y down is +, so down-left is PI - rad!)
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 0.85;
+  ctx.setLineDash([3, 3]);
+  ctx.beginPath();
+  ctx.moveTo(sv.x, sv.y);
+  ctx.lineTo(sv.x - rPx - 8, sv.y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.arc(sv.x, sv.y, rPx, Math.PI - rad - 0.18, Math.PI + 0.18);
+  ctx.stroke();
+  ctx.restore();
+  drawDimText(label, sv.x - rPx - 4, sv.y - 10, -Math.PI / 2, "left", true, color, 10);
+}
+
+// ============================================================================
+// 6. AUTOCAD / CATIA DXF R12 EXPORTER (NATIVE ARC & LINE ENTITIES)
+// ============================================================================
+function buildDXF(model) {
+  const originMode = document.getElementById("p_dxfOrigin").value;
+  const scopeMode = document.getElementById("p_dxfHalf").value;
+  const yOff = originMode === "rim" ? model.Rr : originMode === "crown" ? model.Rc : 0.0;
+  const signs = scopeMode === "half" ? [1] : [1, -1];
+
+  const lines = [];
+  const push = (code, val) => { lines.push(String(code), String(val)); };
+
+  // HEADER
+  push(0, "SECTION"); push(2, "HEADER");
+  push(9, "$ACADVER"); push(1, "AC1009");
+  push(9, "$INSUNITS"); push(70, 4); // 4 = Millimeters
+  push(0, "ENDSEC");
+
+  // TABLES (LTYPE & LAYER)
+  push(0, "SECTION"); push(2, "TABLES");
+  push(0, "TABLE"); push(2, "LTYPE"); push(70, 2);
+  push(0, "LTYPE"); push(2, "CONTINUOUS"); push(70, 0); push(3, "Solid line"); push(72, 65); push(73, 0); push(40, "0.0");
+  push(0, "LTYPE"); push(2, "DASHED"); push(70, 0); push(3, "Dashed line"); push(72, 65); push(73, 2); push(40, "6.0"); push(49, "4.0"); push(49, "-2.0");
+  push(0, "ENDTAB");
+
+  const layerDefs = [
+    ["OUTER_PROFILE", 7, "CONTINUOUS"],
+    ["UNDER_TREAD", 3, "CONTINUOUS"],
+    ["SUB_FEATURES", 5, "CONTINUOUS"],
+    ["CONSTRUCTION", 8, "DASHED"],
+    ["REF_POINTS", 2, "CONTINUOUS"]
+  ];
+  push(0, "TABLE"); push(2, "LAYER"); push(70, layerDefs.length);
+  for (const [name, col, lt] of layerDefs) {
+    push(0, "LAYER"); push(2, name); push(70, 0); push(62, col); push(6, lt);
+  }
+  push(0, "ENDTAB");
+  push(0, "ENDSEC");
+
+  // ENTITIES
+  push(0, "SECTION"); push(2, "ENTITIES");
+
+  function emitSeg(seg, sgn, layerName) {
+    if (seg.type === "line") {
+      push(0, "LINE"); push(8, layerName);
+      push(10, (seg.p1.x * sgn).toFixed(6)); push(20, (seg.p1.y - yOff).toFixed(6)); push(30, "0.0");
+      push(11, (seg.p2.x * sgn).toFixed(6)); push(21, (seg.p2.y - yOff).toFixed(6)); push(31, "0.0");
+    } else if (seg.type === "arc") {
+      const cx = seg.c.x * sgn, cy = seg.c.y - yOff;
+      const ax = seg.p1.x * sgn, ay = seg.p1.y - yOff;
+      const bx = seg.p2.x * sgn, by = seg.p2.y - yOff;
+      let degA = Math.atan2(ay - cy, ax - cx) * RAD; if (degA < 0) degA += 360;
+      let degB = Math.atan2(by - cy, bx - cx) * RAD; if (degB < 0) degB += 360;
+      const cross = (ax - cx) * (by - cy) - (ay - cy) * (bx - cx);
+      const startDeg = cross >= 0 ? degA : degB;
+      const endDeg   = cross >= 0 ? degB : degA;
+      push(0, "ARC"); push(8, layerName);
+      push(10, cx.toFixed(6)); push(20, cy.toFixed(6)); push(30, "0.0");
+      push(40, seg.r.toFixed(6));
+      push(50, startDeg.toFixed(6)); push(51, endDeg.toFixed(6));
+    }
+  }
+
+  for (const sgn of signs) {
+    for (const s of model.outerSegs) emitSeg(s, sgn, "OUTER_PROFILE");
+    for (const s of model.underSegs) emitSeg(s, sgn, "UNDER_TREAD");
+    for (const s of model.subSegs)   emitSeg(s, sgn, "SUB_FEATURES");
+    for (const s of model.constSegs) emitSeg(s, sgn, "CONSTRUCTION");
+  }
+
+  // Reference Lines on CONSTRUCTION
+  emitSeg({ type: "line", p1: pt(0, model.Rr - 10), p2: pt(0, model.Rc + 10) }, 1, "CONSTRUCTION");
+  emitSeg({ type: "line", p1: pt(scopeMode === "half" ? 0 : -model.p.SW / 2, model.Ysw), p2: pt(model.p.SW / 2, model.Ysw) }, 1, "CONSTRUCTION");
+  emitSeg({ type: "line", p1: pt(scopeMode === "half" ? 0 : -model.p.RW / 2, model.Rr),  p2: pt(model.p.RW / 2, model.Rr) }, 1, "CONSTRUCTION");
+
+  // Key Reference Points
+  for (const sgn of signs) {
+    for (const kp of [model.PP, model.PSW, model.PHeel]) {
+      push(0, "POINT"); push(8, "REF_POINTS");
+      push(10, (kp.x * sgn).toFixed(6)); push(20, (kp.y - yOff).toFixed(6)); push(30, "0.0");
+    }
+  }
+
+  push(0, "ENDSEC");
+  push(0, "EOF");
+  return lines.join("\r\n") + "\r\n";
+}
+
+// ============================================================================
+// 7. CSV COORDINATE EXPORTER
+// ============================================================================
+function buildCSV(model) {
+  const originMode = document.getElementById("p_dxfOrigin").value;
+  const yOff = originMode === "rim" ? model.Rr : originMode === "crown" ? model.Rc : 0.0;
+  const rows = ["Contour,Segment,PointIndex,X_mm,R_mm,Diameter_mm"];
+
+  function sampleSegList(segs, cname) {
+    let idx = 0;
+    for (const s of segs) {
+      const steps = s.type === "arc" ? 24 : 4;
+      for (let i = 0; i <= steps; i++) {
+        if (i === 0 && idx > 0) continue;
+        const t = i / steps;
+        let x, y;
+        if (s.type === "line") {
+          x = s.p1.x + t * (s.p2.x - s.p1.x);
+          y = s.p1.y + t * (s.p2.y - s.p1.y);
+        } else {
+          const a1 = Math.atan2(s.p1.y - s.c.y, s.p1.x - s.c.x);
+          const a2 = Math.atan2(s.p2.y - s.c.y, s.p2.x - s.c.x);
+          let da = a2 - a1;
+          while (da > Math.PI) da -= 2 * Math.PI;
+          while (da < -Math.PI) da += 2 * Math.PI;
+          const a = a1 + t * da;
+          x = s.c.x + s.r * Math.cos(a);
+          y = s.c.y + s.r * Math.sin(a);
+        }
+        rows.push(`${cname},${s.tag},${idx++},${x.toFixed(4)},${(y - yOff).toFixed(4)},${(2 * y).toFixed(4)}`);
+      }
+    }
+  }
+  sampleSegList(model.outerSegs, "OUTER_PROFILE");
+  sampleSegList(model.underSegs, "UNDER_TREAD");
+  return "\uFEFF" + rows.join("\r\n");
+}
+
+function downloadBlob(content, filename, mime) {
+  const blob = new Blob([content], { type: mime });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+
+// ============================================================================
+// 8. UI BINDINGS & REACTIVE SOLVER SYNC
+// ============================================================================
+const NUM_IDS = [
+  ["OD","p_OD"], ["RD","p_RD"], ["SW","p_SW"], ["RW","p_RW"],
+  ["USH","p_USH"], ["LSH","p_LSH"],
+  ["TW","p_TW"], ["TW1","p_TW1"], ["TW2","p_TW2"], ["TW3","p_TW3"],
+  ["TR1","p_TR1"], ["TR2","p_TR2"], ["TR3","p_TR3"],
+  ["MGD","p_MGD"], ["UTR1","p_UTR1"], ["UTR2","p_UTR2"], ["UTR3","p_UTR3"],
+  ["ShRu","p_ShRu"], ["ShRl","p_ShRl"], ["USR","p_USR"], ["LSR","p_LSR"], ["MPD","p_MPD"],
+  ["Fh","p_Fh"], ["Fr","p_Fr"], ["HeelR","p_HeelR"],
+  ["theta1","p_theta1"], ["theta2","p_theta2"], ["BW1","p_BW1"], ["BW","p_BW"],
+  ["PRBW","p_PRBW"], ["PRBH","p_PRBH"], ["PRBR","p_PRBR"],
+  ["DecoG","p_DecoG"], ["DecoB","p_DecoB"]
+];
+
+function syncInputsFromState(skipId = null) {
+  const sh = (state.OD - state.RD) / 2;
+  document.getElementById("p_SH").value = sh.toFixed(2);
+  for (const [k, id] of NUM_IDS) {
+    if (id === skipId) continue;
+    const el = document.getElementById(id);
+    if (el && state[k] !== undefined) el.value = Number(state[k]).toFixed(2).replace(/\.00$/, ".0");
+  }
+  document.getElementById("p_usePRB").checked = !!state.usePRB;
+  document.getElementById("p_useDeco").checked = !!state.useDeco;
+  document.getElementById("prbFields").style.opacity = state.usePRB ? "1" : "0.4";
+  document.getElementById("decoFields").style.opacity = state.useDeco ? "1" : "0.4";
+
+  document.querySelectorAll("#twModeToggle button").forEach(b => b.classList.toggle("active", b.dataset.mode === state.twMode));
+  document.querySelectorAll("#pModeToggle button").forEach(b => b.classList.toggle("active", b.dataset.pmode === state.pMode));
+}
+
+function recomputeAndRender(skipId = null) {
+  lastModel = solveMoldProfile(state);
+  syncInputsFromState(skipId);
+  if (skipId !== "p_a85") {
+    document.getElementById("p_a85").value = lastModel.ut.a85.toFixed(2);
+  }
+  // Update bottom metrics
+  document.getElementById("m_SH").textContent = `${lastModel.SH.toFixed(1)} mm`;
+  document.getElementById("m_PP").textContent = `(${lastModel.PP.x.toFixed(2)}, ${lastModel.PP.y.toFixed(2)})`;
+  document.getElementById("m_Drop").textContent = `${(lastModel.Rc - lastModel.PP.y).toFixed(2)} mm`;
+  document.getElementById("m_a85").textContent = `${lastModel.ut.a85.toFixed(2)} mm`;
+  document.getElementById("m_USR").textContent = `${lastModel.USR.toFixed(2)} mm`;
+
+  const badge = document.getElementById("validBadge");
+  if (lastModel.warnings.length === 0) {
+    badge.className = "status-pill ok";
+    badge.textContent = "● 형상 정상";
+    badge.title = "모든 원호 및 접선 구속이 정상입니다.";
+  } else {
+    badge.className = "status-pill warn";
+    badge.textContent = `▲ 주의 (${lastModel.warnings.length})`;
+    badge.title = lastModel.warnings.join("\n");
+  }
+  renderCAD();
+}
+
+// Attach input listeners with smart bidirectional CAD coupling
+for (const [key, id] of NUM_IDS) {
+  const el = document.getElementById(id);
+  el.addEventListener("input", () => {
+    const val = parseFloat(el.value);
+    if (!Number.isFinite(val)) return;
+    state[key] = val;
+    const sh = (state.OD - state.RD) / 2;
+
+    if (key === "OD" || key === "RD") {
+      const ratio = state.USH / Math.max(1, state.USH + state.LSH);
+      state.USH = Math.round(sh * ratio * 100) / 100;
+      state.LSH = Math.round((sh - state.USH) * 100) / 100;
+    } else if (key === "USH") {
+      state.LSH = Math.round((sh - state.USH) * 100) / 100;
+    } else if (key === "LSH") {
+      state.USH = Math.round((sh - state.LSH) * 100) / 100;
+    } else if (key === "TW") {
+      const sumOld = Math.max(1, state.TW1 + state.TW2 + state.TW3);
+      const halfNew = state.TW / 2;
+      state.TW1 = Math.round((state.TW1 / sumOld) * halfNew * 100) / 100;
+      state.TW2 = Math.round((state.TW2 / sumOld) * halfNew * 100) / 100;
+      state.TW3 = Math.round((halfNew - state.TW1 - state.TW2) * 100) / 100;
+      state.pMode = "tw";
+    } else if (key === "TW1" || key === "TW2" || key === "TW3") {
+      state.TW = Math.round(2 * (state.TW1 + state.TW2 + state.TW3) * 100) / 100;
+      state.pMode = "tw";
+    } else if (key === "USR") {
+      state.pMode = "usr";
+    }
+    recomputeAndRender(id);
+  });
+}
+
+// Special listener for 85% TW thickness 'a' -> auto-solve Under TR3
+document.getElementById("p_a85").addEventListener("input", (e) => {
+  const targetA = parseFloat(e.target.value);
+  if (!Number.isFinite(targetA) || targetA <= 0.5) return;
+  state.UTR3 = solveUTR3ForA85(state, targetA);
+  recomputeAndRender("p_a85");
+});
+
+document.getElementById("p_usePRB").addEventListener("change", (e) => {
+  state.usePRB = e.target.checked;
+  recomputeAndRender();
+});
+document.getElementById("p_useDeco").addEventListener("change", (e) => {
+  state.useDeco = e.target.checked;
+  recomputeAndRender();
+});
+
+document.querySelectorAll("#twModeToggle button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    state.twMode = btn.dataset.mode;
+    recomputeAndRender();
+  });
+});
+document.querySelectorAll("#pModeToggle button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    state.pMode = btn.dataset.pmode;
+    recomputeAndRender();
+  });
+});
+
+document.getElementById("btnAutoLSR").addEventListener("click", () => {
+  state.LSR = computeAutoTangentLSR(state);
+  recomputeAndRender();
+});
+
+document.getElementById("presetSelect").addEventListener("change", (e) => {
+  const pr = PRESETS[e.target.value];
+  if (pr) {
+    state = JSON.parse(JSON.stringify(pr));
+    recomputeAndRender();
+    zoomToBox("fit");
+  }
+});
+
+// Canvas Overlay Buttons
+document.getElementById("zoomFit").addEventListener("click", () => zoomToBox("fit"));
+document.getElementById("zoomShoulder").addEventListener("click", () => zoomToBox("shoulder"));
+document.getElementById("zoomBead").addEventListener("click", () => zoomToBox("bead"));
+document.getElementById("zoomLeft").addEventListener("click", () => zoomToBox("left"));
+
+document.querySelectorAll("[data-layer]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const k = btn.dataset.layer;
+    layers[k] = !layers[k];
+    btn.classList.toggle("active", layers[k]);
+    if (k === "halfOnly") zoomToBox("fit");
+    else renderCAD();
+  });
+});
+
+// Mouse Pan & Wheel Zoom
+canvas.addEventListener("mousedown", (e) => {
+  view.dragging = true; view.lx = e.clientX; view.ly = e.clientY;
+});
+window.addEventListener("mousemove", (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+  if (sx >= 0 && sy >= 0 && sx <= rect.width && sy <= rect.height) {
+    const wpt = screenToWorld(sx, sy);
+    document.getElementById("cursorCoords").textContent =
+      `X: ${wpt.x.toFixed(2)} mm | R: ${wpt.y.toFixed(2)} mm (Ø ${(wpt.y * 2).toFixed(2)})`;
+  }
+  if (!view.dragging) return;
+  view.ox += e.clientX - view.lx;
+  view.oy += e.clientY - view.ly;
+  view.lx = e.clientX; view.ly = e.clientY;
+  renderCAD();
+});
+window.addEventListener("mouseup", () => { view.dragging = false; });
+canvas.addEventListener("dblclick", () => zoomToBox("fit"));
+
+canvas.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  const before = screenToWorld(mx, my);
+  const factor = e.deltaY < 0 ? 1.14 : 1 / 1.14;
+  view.scale = clamp(view.scale * factor, 0.35, 65);
+  view.ox = mx - before.x * view.scale;
+  view.oy = my + before.y * view.scale;
+  renderCAD();
+}, { passive: false });
+
+// Toolbar Export & Theme Buttons
+document.getElementById("btnTheme").addEventListener("click", () => {
+  document.body.classList.toggle("dark-mode");
+  renderCAD();
+});
+document.getElementById("btnExportDXF").addEventListener("click", () => {
+  if (!lastModel) return;
+  const dxf = buildDXF(lastModel);
+  const tag = (state.name || "custom").replace(/[^a-zA-Z0-9_-]/g, "_");
+  downloadBlob(dxf, `TireMoldProfile_${tag}.dxf`, "application/dxf");
+});
+document.getElementById("btnExportCSV").addEventListener("click", () => {
+  if (!lastModel) return;
+  const csv = buildCSV(lastModel);
+  const tag = (state.name || "custom").replace(/[^a-zA-Z0-9_-]/g, "_");
+  downloadBlob(csv, `TireMoldProfile_${tag}_coords.csv`, "text/csv;charset=utf-8");
+});
+document.getElementById("btnExportPNG").addEventListener("click", () => {
+  const link = document.createElement("a");
+  link.download = `TireMoldProfile_${(state.name || "drawing").replace(/[^a-zA-Z0-9_-]/g, "_")}.png`;
+  link.href = canvas.toDataURL("image/png");
+  link.click();
+});
+document.getElementById("btnSaveJSON").addEventListener("click", () => {
+  downloadBlob(JSON.stringify(state, null, 2), "tire_mold_params.json", "application/json");
+});
+document.getElementById("btnLoadJSON").addEventListener("click", () => {
+  document.getElementById("fileInputJSON").click();
+});
+document.getElementById("fileInputJSON").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const obj = JSON.parse(ev.target.result);
+      state = Object.assign(state, obj);
+      recomputeAndRender();
+      zoomToBox("fit");
+    } catch (err) {
+      alert("JSON 파라미터 파일 형식이 올바르지 않습니다.");
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = "";
+});
+
+window.addEventListener("resize", () => resizeCanvas(false));
+
+// Initial Boot
+recomputeAndRender();
+requestAnimationFrame(() => resizeCanvas(true));
+</script>
+</body>
+</html>
